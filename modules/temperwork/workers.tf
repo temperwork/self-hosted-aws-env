@@ -21,7 +21,7 @@ data "aws_iam_policy_document" "worker" {
   statement {
     sid       = "Queues"
     actions   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility", "sqs:GetQueueAttributes"]
-    resources = concat([for q in aws_sqs_queue.workers : q.arn], [aws_sqs_queue.judges.arn])
+    resources = concat([for q in aws_sqs_queue.workers : q.arn], [aws_sqs_queue.judges.arn, aws_sqs_queue.api.arn])
   }
   # The judge worker puts the files of LLM steps on the judging queues (a
   # self-hosted judge model's), and that model's pods take them.
@@ -33,9 +33,10 @@ data "aws_iam_policy_document" "worker" {
       resources = [for q in local.judging : q.arn]
     }
   }
-  # Judge workers' LLM steps call the bedrock_models in Bedrock, in this
-  # account: the Messages API, then InvokeModel on the model or a US or global
-  # inference profile (which may serve it from another region).
+  # Judge workers' LLM steps, and Claude steps on the api queue, call the
+  # bedrock_models in Bedrock, in this account (when the environment calls
+  # Claude via your Bedrock): the Messages API, then InvokeModel on the model
+  # or a US or global inference profile (which may serve it from another region).
   dynamic "statement" {
     for_each = length(var.bedrock_models) > 0 ? [1] : []
     content {

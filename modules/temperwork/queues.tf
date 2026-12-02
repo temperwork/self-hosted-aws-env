@@ -1,6 +1,7 @@
 # The queues temperwork sends work to and your workers take it from: one per
 # workers entry (a model and a kind of work) and per self-hosted judge model
-# (judge_worker.models), and the judges queue.
+# (judge_worker.models), the judges queue, and the api queue (steps on a
+# provider's model, Claude or OpenAI, which your judge worker runs).
 # temperwork uses only the queues the environment lists (the environment
 # output), each under its id. Encrypted at rest with SQS-owned keys: no KMS
 # key or permissions needed.
@@ -37,6 +38,17 @@ resource "aws_sqs_queue" "workers" {
   content_based_deduplication = false
 }
 
+# Steps on a provider's model (Claude, OpenAI): temperwork sends them here
+# and your judge worker runs them, calling Claude on your Bedrock or the
+# provider's API on the environment's own key (temperwork's Environments page).
+resource "aws_sqs_queue" "api" {
+  name                       = "${var.name}-api.fifo"
+  fifo_queue                 = true
+  visibility_timeout_seconds = 300
+  message_retention_seconds  = 86400
+  sqs_managed_sse_enabled    = true
+}
+
 resource "aws_sqs_queue" "judges" {
   name                       = "${var.name}-judges.fifo"
   fifo_queue                 = true
@@ -51,8 +63,8 @@ resource "aws_sqs_queue" "judges" {
       error_message = "workers and judge_worker.models share a key: each key names a queue, so they must differ."
     }
     precondition {
-      condition     = alltrue([for k in keys(local.entries) : can(regex("^[a-z0-9][a-z0-9-]{0,19}$", k)) && k != "judges"])
-      error_message = "workers and judge_worker.models: keys are 1 to 20 lowercase letters, digits or hyphens, and not \"judges\"."
+      condition     = alltrue([for k in keys(local.entries) : can(regex("^[a-z0-9][a-z0-9-]{0,19}$", k)) && !contains(["judges", "api"], k)])
+      error_message = "workers and judge_worker.models: keys are 1 to 20 lowercase letters, digits or hyphens, and not \"judges\" or \"api\"."
     }
     precondition {
       condition     = length(distinct(values(local.queue_ids))) == length(local.queue_ids)

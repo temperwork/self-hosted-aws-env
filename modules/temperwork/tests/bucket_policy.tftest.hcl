@@ -193,8 +193,13 @@ run "a_queue_per_worker_entry" {
   }
   assert {
     condition = toset([for q in output.environment.queues : q.id]) == toset([
-    "model:qwen-image-edit-2511", "model:qwen-image-2.1-turbo", "training:qwen-image-edit-2511", "model:qwen3-vl-8b", "judges"])
+    "model:qwen-image-edit-2511", "model:qwen-image-2.1-turbo", "training:qwen-image-edit-2511", "model:qwen3-vl-8b", "judges", "api"])
     error_message = "the environment lists every queue temperwork may use, by id"
+  }
+  assert {
+    condition = (output.judge_worker.env.STUDIO_API_QUEUE_URL == aws_sqs_queue.api.url
+    && output.judge_worker.env.STUDIO_API_QUEUE_ID == "conn:acme:api")
+    error_message = "the judge worker is told the api queue, under the id temperwork gives it"
   }
   assert {
     condition     = length(aws_sqs_queue.workers) == 4 && aws_sqs_queue.workers["trainer"].name == "acme-trainer.fifo"
@@ -232,8 +237,8 @@ run "temperwork_sees_but_cannot_feed_judging_queues" {
     error_message = "temperwork sends only through the Queues statement"
   }
   assert {
-    condition     = length(one([for st in data.aws_iam_policy_document.temperwork.statement : st.resources if st.sid == "Queues"])) == 2
-    error_message = "temperwork sends to the inference queue and the judges queue, not the judging queue"
+    condition     = length(one([for st in data.aws_iam_policy_document.temperwork.statement : st.resources if st.sid == "Queues"])) == 3
+    error_message = "temperwork sends to the inference queue, the judges queue and the api queue, not the judging queue"
   }
 }
 
@@ -433,5 +438,24 @@ run "judge_model_on_ec2" {
   assert {
     condition     = output.judge_worker.models["vl"].ec2_autoscaling_group != "" && output.judge_worker.ec2_autoscaling_group == "" && output.judge_worker.models["vl"].env.STUDIO_MODEL_QUEUE_ID == "conn:acme:model:qwen3-vl-8b"
     error_message = "the judge model runs on EC2; the judge worker itself doesn't"
+  }
+}
+
+run "judge_worker_on_ec2_runs_the_api_queue" {
+  command = apply
+  variables {
+    vpc_endpoint_id        = "vpce-gateway"
+    judge_worker           = { image = "ghcr.io/example/judge-worker:customer-prod-latest", instances = 1 }
+    ec2_subnet_ids         = ["subnet-a"]
+    enroll_token_parameter = "/temperwork/enroll-token"
+  }
+  assert {
+    condition = alltrue([for want in ["export API_QUEUE_URL='${aws_sqs_queue.api.url}'", "export API_QUEUE_ID='conn:acme:api'", "STUDIO_API_QUEUE_URL=\"$API_QUEUE_URL\""] :
+    strcontains(base64decode(aws_launch_template.ec2_workers["judges"].user_data), want)])
+    error_message = "the module's judge worker instances run the api queue too"
+  }
+  assert {
+    condition     = contains(one([for st in data.aws_iam_policy_document.worker.statement : st.resources if st.sid == "Queues"]), aws_sqs_queue.api.arn)
+    error_message = "workers may take work from the api queue"
   }
 }

@@ -39,7 +39,7 @@ The worker images are public on `ghcr.io/temperwork`: see [Running workers](docs
 
 - An AWS account, and credentials that can create IAM roles, S3 buckets and SQS queues (and VPC resources if you use `examples/complete`).
 - [Terraform](https://developer.hashicorp.com/terraform/install) 1.5 or newer, or OpenTofu 1.6 or newer.
-- If you'll run judges with LLM steps: the Anthropic Claude models **enabled in Amazon Bedrock** in your account (Bedrock console → Model access), in your region and in the regions of the US or global inference profiles you use. Workers can't enable models themselves.
+- If you'll run Claude (LLM judge steps, or pipeline steps on a Claude model) with the environment's **Claude via** set to **Your Bedrock** (the default): the Anthropic Claude models **enabled in Amazon Bedrock** in your account (Bedrock console → Model access), in your region and in the regions of the US or global inference profiles you use. Workers can't enable models themselves. With **Claude API** instead, the environment keeps your own Anthropic key, Bedrock isn't needed (set `bedrock_models = []`), and the judge worker needs a way out to `api.anthropic.com` (and `api.openai.com` for OpenAI's models).
 - A temperwork account. Open **Settings → Environments → Add environment** in temperwork. The form shows two values you'll need:
   - the **role ARN**: the control plane's own role, which your account will trust
   - a random **external id**
@@ -135,6 +135,7 @@ The data bucket also needs a CORS rule for temperwork's origin (`temperwork_orig
 |---|---|---|
 | SQS FIFO queue | `<name>-<key>.fifo` | One per `workers` entry (a model's inference or training) and per self-hosted judge model (`judge_worker.models`) |
 | SQS FIFO queue | `<name>-judges.fifo` | Judge runs, for the judge worker |
+| SQS FIFO queue | `<name>-api.fifo` | Steps on a provider's model (Claude, OpenAI), for the judge worker |
 | Launch template and Auto Scaling group | `<name>-tw-<key>`, `<name>-tw-judges` | For each `workers` entry, judge model and `judge_worker` with `instances` > 0 |
 | S3 bucket | `<name>-data` (or `bucket`) | Your datasets, and what your workers write: outputs (`<prefix>datasets/`) and LoRAs (`<prefix>loras/`) |
 | S3 bucket policy | on the data bucket | Denies the control-plane role any read that doesn't come through your VPC endpoint |
@@ -160,7 +161,7 @@ In short:
 - It has `s3:GetObject` on the data bucket only so the read links it signs for your browsers work. It can't use that to download your data: the bucket policy denies it any request that doesn't come through your VPC endpoint, so only a browser inside your network can open the links ([why](docs/security-model.md#why-the-control-plane-has-s3getobject-on-your-data)). It can't write there at all.
 - The control-plane role can be assumed only by the control plane's own role, and only with your external id.
 - Your workers use their own role. They call temperwork.com only to hold a lease for their certificate. Your data stays in your account.
-- Judge workers' LLM steps call Claude through **Bedrock in your account**, so images never leave it.
+- Claude calls (LLM judge steps, steps on a Claude model) go through **Bedrock in your account** by default, so images never leave it. If you set the environment to call Claude through the Claude API instead, the judge worker sends those calls to Anthropic with your own key, which temperwork keeps sealed and hands only to your enrolled judge worker. OpenAI's models always go to OpenAI on your own key.
 
 To revoke access, delete the environment in temperwork and its workers stop within one lease. Or run `terraform destroy`, or delete the `temperwork-cp-<name>` role.
 
@@ -199,7 +200,7 @@ The module has no `provider` block. It uses your `aws` provider and its region. 
 | `workers` | `{}` | One entry per model and kind of work (`model`, `work`: `inference` or `training`, `image`, `instances`, ...), each with its own queue. See [docs/workers.md](docs/workers.md#workers-models-and-queues). |
 | `judge_worker` | `{}` | The judge worker's `image` and `instances`, and the judge models you host (`models`), each with its own queue. |
 | `ec2_subnet_ids`, `ec2_security_group_ids` | `[]` | Where EC2 workers go. |
-| `bedrock_models` | `["anthropic.claude-*"]` | Bedrock models the judge workers' LLM steps may call. Empty: no Bedrock access. |
+| `bedrock_models` | `["anthropic.claude-*"]` | Bedrock models the judge worker may call for Claude (LLM judge steps and steps on the api queue), when the environment calls Claude via your Bedrock. Empty: no Bedrock access (Claude via the Claude API only). |
 | `environment_id` | `name` | The id you gave the environment in temperwork. |
 
 ### Outputs

@@ -29,6 +29,7 @@ Each worker image serves **one model** and does **one kind of work**, on that mo
 | `workers` entry, `work = "training"` | Trains LoRAs for the model | `training:<model>` |
 | `judge_worker.models` entry | A judge model you host, judging the files of LLM judge steps | `model:<model>` |
 | `judge_worker` | The judge worker: runs judges, and hands LLM steps to your judge models | `judges` |
+| `judge_worker` (always) | The same judge worker: runs pipeline steps on a provider's model (Claude, OpenAI) | `api` |
 
 temperwork sends work only to the queues your environment lists (the `environment` output), so it never sends work for a model you don't run.
 
@@ -119,6 +120,7 @@ The images aren't tied to EC2. Leave an entry's `instances` at 0 and run its ima
 - **The control bucket**: it reads the run records the control plane wrote and updates them.
 - **The data bucket**: it reads inputs and writes outputs.
 - **temperwork.com**: it enrolls, then holds a lease for its certificate.
+- **The judge worker only, with the Claude API or OpenAI's models**: `api.anthropic.com` and `api.openai.com` (through a NAT gateway or proxy if it runs in a private subnet). Claude via your Bedrock needs neither.
 
 The control plane only ever talks to the queues and the control bucket, so it doesn't matter to temperwork where your workers run. The module's outputs have everything a worker needs:
 
@@ -126,7 +128,7 @@ The control plane only ever talks to the queues and the control bucket, so it do
 |---|---|
 | `worker_env` | What every worker needs (add `STUDIO_ENROLL_TOKEN`) |
 | `workers` | Each entry's queue, and its pods' settings (`env`: the model, the kind of work, the queue's URL and id) |
-| `judge_worker` | The judge worker's settings (`env`: the judges queue and the judge models' queues), and each judge model like a `workers` entry (`models`) |
+| `judge_worker` | The judge worker's settings (`env`: the judges queue, the api queue and the judge models' queues), and each judge model like a `workers` entry (`models`) |
 | `worker_policy_json` | The workers' IAM policy. Attach it to the role or user your workers run as (the `<name>-tw-worker` role trusts only EC2) |
 | `queues` | Each queue's URL and ARN, by id |
 | `data_bucket_arn`, `control_bucket_arn` | The buckets |
@@ -138,5 +140,6 @@ The control plane only ever talks to the queues and the control bucket, so it do
 | Worker exits right away | Its log. Common causes: an expired or used enrollment token, or no route to temperwork.com |
 | Runs stay queued | A worker is running for **that** queue, and holds a lease (its card on the Environments page lists enrolled workers) |
 | `AccessDenied` on S3 from a worker | The worker is using the `<name>-tw-worker` role. On EC2, the metadata hop limit is 2 |
-| LLM judge steps fail | The Anthropic models are enabled in Bedrock (Model access) in your region, and in the regions of the US or global inference profiles you use. Workers can't enable them |
+| LLM judge steps or Claude steps fail | With Claude via your Bedrock: the Anthropic models are enabled in Bedrock (Model access) in your region, and in the regions of the US or global inference profiles you use; workers can't enable them. With the Claude API: the environment keeps an Anthropic key, and the judge worker reaches `api.anthropic.com` |
+| Claude or OpenAI models show as unavailable | The environment lists the `api` queue (paste the `environment` output again after upgrading the module), and the judge worker runs with `STUDIO_API_QUEUE_URL` (the `judge_worker` output's `env`) |
 | Files don't load in temperwork | See [browser-access.md](browser-access.md) |

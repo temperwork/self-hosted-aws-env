@@ -35,7 +35,7 @@ This is the role in your account that the control plane assumes.
 
 | Permission | On | Why |
 |---|---|---|
-| `sqs:SendMessage`, `sqs:GetQueueAttributes`, `sqs:PurgeQueue` | The queue of each `workers` entry doing inference or training, for example `arn:aws:sqs:<region>:<account>:<name>-edit.fifo`, ...<br>`arn:aws:sqs:<region>:<account>:<name>-judges.fifo` | Queue work, show queue depth, and clear a queue |
+| `sqs:SendMessage`, `sqs:GetQueueAttributes`, `sqs:PurgeQueue` | The queue of each `workers` entry doing inference or training, for example `arn:aws:sqs:<region>:<account>:<name>-edit.fifo`, ...<br>`arn:aws:sqs:<region>:<account>:<name>-judges.fifo`<br>`arn:aws:sqs:<region>:<account>:<name>-api.fifo` | Queue work, show queue depth, and clear a queue |
 | `sqs:GetQueueAttributes` | The queue of each self-hosted judge model (`judge_worker.models`), for example `arn:aws:sqs:<region>:<account>:<name>-vl.fifo`, ... | Show how much judging work waits for your judge model pods. Only your judge worker sends to these queues |
 | `s3:GetObject`, `s3:PutObject` | `arn:aws:s3:::<name>-control/.studio/*`<br>(for example `.studio/executions/<id>.json`, `.studio/workers/<id>.json`, ...) | Write run records and read results |
 | `s3:ListBucket` | `arn:aws:s3:::<name>-control`, only with `s3:prefix` = `.studio/*` | List the records |
@@ -90,17 +90,19 @@ Your workers are the data plane's compute. This is the role they run with.
 
 | Permission | On | Why |
 |---|---|---|
-| `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` | Every `workers` entry's and judge model's queue, for example `arn:aws:sqs:<region>:<account>:<name>-edit.fifo`, ...<br>`arn:aws:sqs:<region>:<account>:<name>-judges.fifo` | Take work |
+| `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:ChangeMessageVisibility`, `sqs:GetQueueAttributes` | Every `workers` entry's and judge model's queue, for example `arn:aws:sqs:<region>:<account>:<name>-edit.fifo`, ...<br>`arn:aws:sqs:<region>:<account>:<name>-judges.fifo`<br>`arn:aws:sqs:<region>:<account>:<name>-api.fifo` | Take work |
 | `sqs:SendMessage` | The judge models' queues, for example `arn:aws:sqs:<region>:<account>:<name>-vl.fifo`, ... (only with `judge_worker.models`) | The judge worker hands the files of LLM steps to your judge model pods |
 | `s3:GetObject`, `s3:PutObject` | `arn:aws:s3:::<name>-data/*` (for example `.../<prefix>datasets/<output>/0001.png`, `.../<prefix>loras/<name>_1000.safetensors`, ...)<br>`arn:aws:s3:::<name>-control/*` (for example `.../.studio/executions/<id>.json`, ...) | Read inputs, write outputs and LoRAs, and update run records |
 | `s3:ListBucket` | `arn:aws:s3:::<name>-data`<br>`arn:aws:s3:::<name>-control` | List datasets and records |
-| `bedrock:InvokeModel` | For each of `bedrock_models` (default `anthropic.claude-*`):<br>`arn:aws:bedrock:*::foundation-model/anthropic.claude-*` (for example `anthropic.claude-haiku-4-5-...`, ...)<br>`arn:aws:bedrock:::foundation-model/anthropic.claude-*` (what a global inference profile calls)<br>`arn:aws:bedrock:*:*:inference-profile/*anthropic.claude-*` (for example `us.anthropic.claude-haiku-4-5-...`, ...) | LLM judge steps, run in your account. None with `bedrock_models = []` |
-| `bedrock-mantle:CreateInference` | `*` (the Bedrock Messages API takes no resource) | LLM judge steps through the Messages API. None with `bedrock_models = []` |
+| `bedrock:InvokeModel` | For each of `bedrock_models` (default `anthropic.claude-*`):<br>`arn:aws:bedrock:*::foundation-model/anthropic.claude-*` (for example `anthropic.claude-haiku-4-5-...`, ...)<br>`arn:aws:bedrock:::foundation-model/anthropic.claude-*` (what a global inference profile calls)<br>`arn:aws:bedrock:*:*:inference-profile/*anthropic.claude-*` (for example `us.anthropic.claude-haiku-4-5-...`, ...) | Claude calls (LLM judge steps, steps on a Claude model), run in your account when the environment calls Claude via your Bedrock. None with `bedrock_models = []` |
+| `bedrock-mantle:CreateInference` | `*` (the Bedrock Messages API takes no resource) | The same, through the Messages API. None with `bedrock_models = []` |
 | `ssm:GetParameter` | `arn:aws:ssm:<region>:<account>:parameter/temperwork/enroll-token` (the value of `enroll_token_parameter`, only if set) | Read the enrollment token at boot |
 
 With EC2 workers running an image in ECR, the role also gets `AmazonEC2ContainerRegistryReadOnly`, to pull it. The EC2 workers' instances use IMDSv2 only, and their security group (unless you give your own) allows no inbound traffic.
 
 Workers **can't enable** Bedrock models: they have no AWS Marketplace access. An admin enables the Anthropic models in your account first (see the README's prerequisites). Until then, a judge's LLM steps fail with an error saying the model isn't enabled.
+
+If the environment calls Claude through the **Claude API** instead (temperwork's Environments page, Claude via), or runs OpenAI's models, no AWS permission is involved: the environment keeps your own provider key, which temperwork seals and hands only to an enrolled judge worker of that environment, and the worker calls the provider's API with it. A Claude call never falls back from one to the other.
 
 ## What crosses between the planes
 

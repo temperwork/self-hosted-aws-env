@@ -3,7 +3,7 @@
 # launch template and an Auto Scaling group keeping that many always-on
 # instances. Each instance runs ec2-user-data.sh with its settings filled in:
 # one pod per GPU serving the entry's model on its queue, or the judge worker
-# on the judges queue.
+# on the judges queue and the api queue.
 # Entries left at 0 instances you run your own way; the outputs have what
 # those workers need.
 #
@@ -31,10 +31,15 @@ locals {
     MODEL_QUEUE_ID  = ""
     JUDGE_QUEUE_URL = ""
     JUDGE_QUEUES    = ""
+    API_QUEUE_URL   = ""
+    API_QUEUE_ID    = ""
     JUDGE_IMAGE     = ""
   }
 
   # The judge worker's self-hosted judge models: their judging queues.
+  # The api queue as temperwork names it: what the judge worker reports it serves.
+  api_queue_id = "conn:${local.environment_id}:api"
+
   judge_queues = jsonencode([for k, q in local.judging : { id = local.queue_ids[k], kind = "sqs", url = q.url }])
 
   fleets = merge(
@@ -72,6 +77,8 @@ locals {
         IMAGE           = ""
         JUDGE_QUEUE_URL = aws_sqs_queue.judges.url
         JUDGE_QUEUES    = local.judge_queues
+        API_QUEUE_URL   = aws_sqs_queue.api.url
+        API_QUEUE_ID    = local.api_queue_id
         JUDGE_IMAGE     = var.judge_worker.image
       })
     } } : {},

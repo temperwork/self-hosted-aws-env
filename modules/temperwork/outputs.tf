@@ -32,7 +32,10 @@ output "environment" {
         model = e.model
         url   = aws_sqs_queue.workers[k].url
       }],
-      [{ id = "judges", work = "judges", model = "", url = aws_sqs_queue.judges.url }],
+      [
+        { id = "judges", work = "judges", model = "", url = aws_sqs_queue.judges.url },
+        { id = "api", work = "api", model = "", url = aws_sqs_queue.api.url },
+      ],
     )
     data_root   = "s3://${local.bucket}/${var.prefix}"
     control_uri = local.control_uri
@@ -58,11 +61,13 @@ output "workers" {
 }
 
 output "judge_worker" {
-  description = "The judge worker's settings on top of worker_env (env: the judges queue and the judge models' queues), its Auto Scaling group if the module runs it, and each self-hosted judge model like a workers entry (models)."
+  description = "The judge worker's settings on top of worker_env (env: the judges queue, the api queue and the judge models' queues), its Auto Scaling group if the module runs it, and each self-hosted judge model like a workers entry (models)."
   value = {
     env = {
       STUDIO_JUDGE_QUEUE_URL = aws_sqs_queue.judges.url
       STUDIO_QUEUES          = local.judge_queues
+      STUDIO_API_QUEUE_URL   = aws_sqs_queue.api.url
+      STUDIO_API_QUEUE_ID    = local.api_queue_id
     }
     ec2_autoscaling_group = contains(keys(local.fleets), "judges") ? aws_autoscaling_group.ec2_workers["judges"].name : ""
     models                = { for k in keys(var.judge_worker.models) : k => local.entry_out[k] }
@@ -80,10 +85,13 @@ output "worker_policy_json" {
 }
 
 output "queues" {
-  description = "Every queue's URL and ARN, by its id: model:<model>, training:<model>, judges."
+  description = "Every queue's URL and ARN, by its id: model:<model>, training:<model>, judges, api."
   value = merge(
     { for k in keys(local.entries) : local.queue_ids[k] => { url = aws_sqs_queue.workers[k].url, arn = aws_sqs_queue.workers[k].arn } },
-    { judges = { url = aws_sqs_queue.judges.url, arn = aws_sqs_queue.judges.arn } },
+    {
+      judges = { url = aws_sqs_queue.judges.url, arn = aws_sqs_queue.judges.arn }
+      api    = { url = aws_sqs_queue.api.url, arn = aws_sqs_queue.api.arn }
+    },
   )
 }
 

@@ -108,7 +108,7 @@ variable "ec2_security_group_ids" {
 }
 
 variable "bedrock_models" {
-  description = "Bedrock model ids (wildcards allowed) the judge workers' LLM steps may call, directly or through an inference profile. Empty: none, and no Bedrock access."
+  description = "Bedrock model ids (wildcards allowed) the judge worker may call for Claude (LLM judge steps, and steps on the api queue), directly or through an inference profile, when the environment calls Claude via your Bedrock. Empty: none, and no Bedrock access (Claude via the Claude API only)."
   type        = list(string)
   default     = ["anthropic.claude-*"]
 }
@@ -156,6 +156,8 @@ variable "judge_worker" {
       instance_type default m7i.large
       volume_size   GB, default 30
       ami_id        default: the latest Amazon Linux 2023
+      (It also runs steps on a provider's model, Claude or OpenAI, from the api
+      queue, always made.)
       models        self-hosted judge models, keyed like workers (the key names the
                     queue <name>-<key>.fifo): model, image, instances, instance_type
                     (default g6e.xlarge), volume_size (200), ami_id (the GPU AMI).

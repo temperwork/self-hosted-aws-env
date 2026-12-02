@@ -44,7 +44,7 @@ data "aws_iam_policy_document" "temperwork" {
   statement {
     sid       = "Queues"
     actions   = ["sqs:SendMessage", "sqs:GetQueueAttributes", "sqs:PurgeQueue"]
-    resources = concat(local.sent_by_temperwork, [aws_sqs_queue.judges.arn])
+    resources = concat(local.sent_by_temperwork, [aws_sqs_queue.judges.arn, aws_sqs_queue.api.arn])
   }
   # The judging queues (self-hosted judge models'): only your judge worker
   # sends to them, but temperwork shows how much work waits there.

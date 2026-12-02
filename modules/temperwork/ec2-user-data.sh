@@ -11,7 +11,11 @@
 # model's queue. With JUDGE_QUEUE_URL set it also runs a judge worker, which
 # needs no GPU: from JUDGE_IMAGE (the judge worker image, with temperwork's
 # automation judges built in), else from IMAGE (no automation steps). With
-# only JUDGE_QUEUE_URL (a CPU instance) it runs the judge worker alone.
+# only JUDGE_QUEUE_URL (a CPU instance) it runs the judge worker alone. With
+# API_QUEUE_URL the judge worker also runs steps on a provider's model (Claude,
+# OpenAI) from the api queue: Claude on your Bedrock, or a provider's API on
+# the environment's own key, which needs a way out to api.anthropic.com and
+# api.openai.com.
 #
 # Launch it:
 #   - with the module's worker instance profile (<name>-tw-worker),
@@ -49,6 +53,8 @@ MODEL_QUEUE_URL="${MODEL_QUEUE_URL-}"     # inference, or a judge model's gradin
 MODEL_QUEUE_ID="${MODEL_QUEUE_ID-}"       # a judge model: its queue's id, conn:<id>:model:<model>
 JUDGE_QUEUE_URL="${JUDGE_QUEUE_URL-}"             # also run a judge worker here: judge_worker_args' --queue-url
 JUDGE_QUEUES="${JUDGE_QUEUES-}"           # the judge worker's self-hosted judge models' queues (judge_worker.env STUDIO_QUEUES)
+API_QUEUE_URL="${API_QUEUE_URL-}"         # the judge worker also runs provider models' steps from the api queue (judge_worker.env STUDIO_API_QUEUE_URL)
+API_QUEUE_ID="${API_QUEUE_ID-}"           # its id, conn:<id>:api (judge_worker.env STUDIO_API_QUEUE_ID)
 JUDGE_IMAGE="${JUDGE_IMAGE-}"                 # the judge worker image (ghcr.io/temperwork/judge-worker:customer-prod-latest); empty: IMAGE's worker, without automation judges
 TOKEN_PARAM="${TOKEN_PARAM-/temperwork/enroll-token}"   # the SSM parameter (SecureString) holding the enrollment token
 ROOT_SHA256="${ROOT_SHA256-}"                 # only for an image not pinned to temperwork.com's root (the customer images are): that root's fingerprint
@@ -136,7 +142,7 @@ if [ -n "$JUDGE_QUEUE_URL" ]; then
   mkdir -p "$WS/judge"
   docker rm -f judge 2>/dev/null || true
   judge=(-v "$WS/judge:/state" -e STUDIO_JUDGE_STATE=/state -e STUDIO_JUDGE_QUEUE_URL="$JUDGE_QUEUE_URL" -e STUDIO_QUEUES="$JUDGE_QUEUES"
-         "${idle_judge[@]}")
+         -e STUDIO_API_QUEUE_URL="$API_QUEUE_URL" -e STUDIO_API_QUEUE_ID="$API_QUEUE_ID" "${idle_judge[@]}")
   if [ -n "$JUDGE_IMAGE" ]; then
     chown 65532:65532 "$WS/judge"
     docker run "${common[@]}" --name judge --hostname judge "${judge[@]}" "$JUDGE_IMAGE"

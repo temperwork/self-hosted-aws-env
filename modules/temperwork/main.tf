@@ -6,7 +6,8 @@
 #                      lets temperwork read only through your VPC endpoints
 #   control_bucket.tf  the records temperwork shares with your workers: the
 #                      only S3 temperwork writes
-#   queues.tf          the SQS FIFO queues temperwork sends work to
+#   queues.tf          the SQS FIFO queues temperwork sends work to (models',
+#                      trainings, judges, api)
 #   control_plane.tf   the role temperwork assumes in your account
 #   workers.tf         the workers' permissions, role and instance profile
 #   ec2_workers.tf     optional always-on EC2 workers (instances > 0)

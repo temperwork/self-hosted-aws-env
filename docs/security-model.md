@@ -108,6 +108,7 @@ If the environment calls Claude through the **Claude API** instead (temperwork's
 
 - The control plane writes records to, and reads records from, the **control bucket**, and sends messages to your queues.
 - Workers call `https://temperwork.com` to enroll once, with the enrollment token, and then to renew a short **lease** for their certificate. A worker without a valid lease takes no work. Revoking a certificate, or deleting the environment in temperwork, stops its workers within one lease.
+- temperwork's own code in its worker images is sealed. A worker unseals it only once it holds a lease, and only to a RAM disk the instance mounts in its container (`/run/temperwork`, `ec2-user-data.sh`), so the decrypted code never lands on the instance's disk and goes when the container stops. A revoke removes it at once.
 - Your data (datasets, outputs, LoRAs you train) stays in the **data bucket** and is never fetched by temperwork's servers. temperwork's page, running in your people's browsers, fetches it directly from your bucket, inside your network.
 
 ## Revoking access

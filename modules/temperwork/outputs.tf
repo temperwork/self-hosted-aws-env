@@ -46,13 +46,13 @@ output "environment" {
 
 output "worker_env" {
   description = "What every worker needs, wherever it runs. Add STUDIO_ENROLL_TOKEN (the environment's card: Make an enrollment token) for its first start, and its own settings from workers or judge_worker."
-  value = {
+  value = merge({
     STUDIO_URL           = var.temperwork_url
     STUDIO_CONNECTION_ID = local.environment_id
     STUDIO_CONTROL_URI   = local.control_uri
     STUDIO_LORA_URI      = local.lora_uri
     AWS_REGION           = local.region
-  }
+  }, var.models_uri != "" ? { STUDIO_MODELS_URI = var.models_uri } : {})
 }
 
 output "workers" {

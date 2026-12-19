@@ -17,6 +17,14 @@ resource "aws_iam_role" "worker" {
   max_session_duration = 43200
 }
 
+locals {
+  # models_uri, each s3://bucket/prefix/ as {bucket, prefix}.
+  models = [for u in split(",", var.models_uri) : {
+    bucket = split("/", trimprefix(trimspace(u), "s3://"))[0]
+    prefix = join("/", slice(split("/", trimprefix(trimspace(u), "s3://")), 1, length(split("/", trimprefix(trimspace(u), "s3://")))))
+  } if trimspace(u) != ""]
+}
+
 data "aws_iam_policy_document" "worker" {
   statement {
     sid       = "Queues"
@@ -66,6 +74,23 @@ data "aws_iam_policy_document" "worker" {
     sid       = "List"
     actions   = ["s3:ListBucket"]
     resources = [local.bucket_arn, local.control_arn]
+  }
+  # The models your pods copy instead of downloading them (models_uri).
+  dynamic "statement" {
+    for_each = length(local.models) > 0 ? [1] : []
+    content {
+      sid       = "Models"
+      actions   = ["s3:GetObject"]
+      resources = [for m in local.models : "arn:${local.partition}:s3:::${m.bucket}/${m.prefix}*"]
+    }
+  }
+  dynamic "statement" {
+    for_each = length(local.models) > 0 ? [1] : []
+    content {
+      sid       = "ModelsList"
+      actions   = ["s3:ListBucket"]
+      resources = distinct([for m in local.models : "arn:${local.partition}:s3:::${m.bucket}"])
+    }
   }
   dynamic "statement" {
     for_each = var.enroll_token_parameter != "" ? [1] : []

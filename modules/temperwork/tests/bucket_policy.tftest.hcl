@@ -459,3 +459,31 @@ run "judge_worker_on_ec2_runs_the_api_queue" {
     error_message = "workers may take work from the api queue"
   }
 }
+
+run "models_uri_lets_the_workers_read_only_those_models" {
+  command = apply
+  variables {
+    vpc_endpoint_id = "vpce-gateway"
+    models_uri      = "s3://acme-models/hf/, s3://acme-models-replica"
+  }
+  assert {
+    condition = toset(one([for st in data.aws_iam_policy_document.worker.statement : st if st.sid == "Models"]).resources) == toset([
+    "arn:aws:s3:::acme-models/hf/*", "arn:aws:s3:::acme-models-replica/*"])
+    error_message = "models_uri: the workers read each bucket's prefix, nothing else"
+  }
+  assert {
+    condition     = one([for st in data.aws_iam_policy_document.worker.statement : st if st.sid == "Models"]).actions == toset(["s3:GetObject"])
+    error_message = "models_uri: read only"
+  }
+}
+
+run "no_models_uri_no_models_access" {
+  command = apply
+  variables {
+    vpc_endpoint_id = "vpce-gateway"
+  }
+  assert {
+    condition     = length([for st in data.aws_iam_policy_document.worker.statement : st if st.sid == "Models"]) == 0
+    error_message = "without models_uri the workers read no other bucket"
+  }
+}

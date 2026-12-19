@@ -79,13 +79,23 @@ Then set `enroll_token_parameter = "/temperwork/enroll-token"`, so the workers' 
 
 You can mix them: each entry decides for itself.
 
+## Model weights from your own S3
+
+By default a pod downloads its model's weights (40 to 70 GB) from Hugging Face the first time it starts on an instance, and keeps them in the instance's `/workspace` after that. To copy them from your own S3 instead (faster in the same region, and no Hugging Face access needed), keep a copy of the models in temperwork's layout in a bucket and set `models_uri`:
+
+```hcl
+models_uri = "s3://acme-models/temperwork/"   # several, comma-separated, are tried in order
+```
+
+The layout: `<prefix>manifests/<org>/<name>/<revision>.json` (the model's files, each with its blob and size) and the files themselves under `<prefix>hub/models--<org>--<name>/blobs/<blob>`. Ask temperwork for a copy of the models you run. The module lets the workers' role read those prefixes (read only; a bucket in another account also needs its bucket policy to allow the role), passes the setting to the EC2 workers (`MODELS_URI` in `ec2-user-data.sh`), and adds `STUDIO_MODELS_URI` to `worker_env` for workers you run your own way. A model not found there still comes from Hugging Face.
+
 ## EC2 workers from the module
 
 Give an entry, a judge model or `judge_worker` `instances` > 0, set `enroll_token_parameter` and `ec2_subnet_ids` (`examples/complete` fills those in), and apply. For each, the module keeps that many instances running in an Auto Scaling group, each with one pod per GPU serving the entry's model on its queue. The workers stay up waiting for work, so **you pay for the instances while they run**, whether or not there's work. Set `instances = 0` to stop them.
 
 | Input | Default | |
 |---|---|---|
-| `ec2_subnet_ids` | (required) | Must reach temperwork.com, the image registry, Hugging Face and S3 |
+| `ec2_subnet_ids` | (required) | Must reach temperwork.com, the image registry, Hugging Face (unless `models_uri` has every model) and S3 |
 | `ec2_security_group_ids` | `[]` | Empty: one with no inbound and all outbound |
 | `environment_id` | `name` | The id you gave the environment in temperwork |
 

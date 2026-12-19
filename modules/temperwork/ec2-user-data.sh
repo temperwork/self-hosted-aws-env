@@ -43,6 +43,7 @@ STUDIO_CONNECTION_ID="${STUDIO_CONNECTION_ID-<the id you gave the environment>}"
 STUDIO_CONTROL_URI="${STUDIO_CONTROL_URI-<worker_env STUDIO_CONTROL_URI>}"   # in the control bucket
 STUDIO_LORA_URI="${STUDIO_LORA_URI-<worker_env STUDIO_LORA_URI>}"         # in the data bucket
 AWS_REGION="${AWS_REGION-us-west-2}"
+MODELS_URI="${MODELS_URI-}"               # the model weights in your S3 (models_uri: s3://bucket/prefix/), instead of Hugging Face; empty: Hugging Face
 POD_MODEL="${POD_MODEL-}"                 # the model the image serves (env STUDIO_POD_MODEL in workers.<key>)
 POD_RUNS="${POD_RUNS-}"                   # inference, training, or grading for a judge model (env STUDIO_POD_RUNS); empty: the image decides
 QUEUE_URL="${QUEUE_URL-}"                 # inference: the model's queue (workers.<key>.queue_url)
@@ -125,7 +126,7 @@ pod() {   # name, docker args for its device...
     --tmpfs /run/temperwork:rw,nosuid,nodev,mode=0700,size=512m \
     -v "$WS:/workspace" -e STUDIO_QUEUE_URL="$QUEUE_URL" -e STUDIO_TRAIN_QUEUE_URL="$TRAIN_QUEUE_URL" \
     -e STUDIO_MODEL_QUEUE_URL="$MODEL_QUEUE_URL" -e STUDIO_MODEL_QUEUE_ID="$MODEL_QUEUE_ID" -e STUDIO_QUEUE_ID="$QUEUE_ID" -e STUDIO_TRAIN_QUEUE_ID="$TRAIN_QUEUE_ID" \
-    -e STUDIO_POD_MODEL="$POD_MODEL" -e STUDIO_POD_RUNS="$POD_RUNS" \
+    -e STUDIO_POD_MODEL="$POD_MODEL" -e STUDIO_POD_RUNS="$POD_RUNS" -e STUDIO_MODELS_URI="$MODELS_URI" \
     "${idle_pod[@]}" -e STUDIO_POD_DRAIN_S=90 -e STUDIO_POD_INSTANCE_TYPE="$ITYPE" \
     -e STUDIO_POD_PLATFORM=ec2 "$IMAGE"
   names+=("$name")

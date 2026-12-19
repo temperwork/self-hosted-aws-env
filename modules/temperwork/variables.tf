@@ -115,6 +115,16 @@ variable "bedrock_models" {
 
 # --- workers (queues.tf, ec2_workers.tf) ----------------------------------------------
 
+variable "models_uri" {
+  description = "Where your pods copy the model weights from instead of downloading them from Hugging Face: s3://bucket/prefix/ holding a copy of the models in temperwork's layout (prefix + manifests/<org>/<name>/<revision>.json, the files under prefix + hub/), or several comma-separated, tried in order. The workers' role may read them. A model not found there still comes from Hugging Face. Empty (the default): Hugging Face only."
+  type        = string
+  default     = ""
+  validation {
+    condition     = alltrue([for u in split(",", var.models_uri) : can(regex("^s3://[a-z0-9][a-z0-9.-]+[a-z0-9](/.*)?$", trimspace(u)))]) || var.models_uri == ""
+    error_message = "models_uri: s3://bucket/prefix/, or several comma-separated."
+  }
+}
+
 variable "workers" {
   description = <<-EOT
     One entry per model and kind of work your workers do, keyed by a short name

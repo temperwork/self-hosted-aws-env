@@ -116,7 +116,7 @@ variable "bedrock_models" {
 # --- workers (queues.tf, ec2_workers.tf) ----------------------------------------------
 
 variable "models" {
-  description = "Model weights your pods copy from your own S3 instead of downloading them from Hugging Face: the Hugging Face repo name => the full S3 path of a folder holding its files as Hugging Face has them (what `hf download <repo> --local-dir` leaves), e.g. { \"Qwen/Qwen-Image-Edit-2511\" = \"s3://acme-models/qwen-image-edit-2511/\" }. Each file must match the checksums the worker image is built with, or the model comes from Hugging Face. The workers' role may read those folders. Empty (the default): Hugging Face only."
+  description = "Model weights your pods copy from your own S3 instead of downloading them from Hugging Face: the Hugging Face repo name => the full S3 path of a folder holding its files as Hugging Face has them (what `hf download <repo> --local-dir` leaves), e.g. { \"Qwen/Qwen-Image-Edit-2511\" = \"s3://acme-models/qwen-image-edit-2511/\" }. Each file must match the checksums the worker image is built with, or the pod fails with an error naming the file. The workers' role may read those folders. Empty (the default): Hugging Face only."
   type        = map(string)
   default     = {}
   validation {

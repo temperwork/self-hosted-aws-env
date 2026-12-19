@@ -52,7 +52,7 @@ output "worker_env" {
     STUDIO_CONTROL_URI   = local.control_uri
     STUDIO_LORA_URI      = local.lora_uri
     AWS_REGION           = local.region
-  }, var.models_uri != "" ? { STUDIO_MODELS_URI = var.models_uri } : {})
+  }, length(var.models) > 0 ? { STUDIO_MODELS = local.models_setting } : {})
 }
 
 output "workers" {

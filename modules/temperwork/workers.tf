@@ -18,11 +18,13 @@ resource "aws_iam_role" "worker" {
 }
 
 locals {
-  # models_uri, each s3://bucket/prefix/ as {bucket, prefix}.
-  models = [for u in split(",", var.models_uri) : {
-    bucket = split("/", trimprefix(trimspace(u), "s3://"))[0]
-    prefix = join("/", slice(split("/", trimprefix(trimspace(u), "s3://")), 1, length(split("/", trimprefix(trimspace(u), "s3://")))))
-  } if trimspace(u) != ""]
+  # models, each s3://bucket/folder/ as {bucket, prefix}.
+  models = [for u in values(var.models) : {
+    bucket = split("/", trimprefix(u, "s3://"))[0]
+    prefix = join("/", slice(split("/", trimprefix(u, "s3://")), 1, length(split("/", trimprefix(u, "s3://")))))
+  }]
+  # STUDIO_MODELS: repo=s3://..., comma-separated (download_models.py in the worker images).
+  models_setting = join(",", [for repo, u in var.models : "${repo}=${u}"])
 }
 
 data "aws_iam_policy_document" "worker" {
@@ -75,7 +77,7 @@ data "aws_iam_policy_document" "worker" {
     actions   = ["s3:ListBucket"]
     resources = [local.bucket_arn, local.control_arn]
   }
-  # The models your pods copy instead of downloading them (models_uri).
+  # The models your pods copy instead of downloading them (models).
   dynamic "statement" {
     for_each = length(local.models) > 0 ? [1] : []
     content {

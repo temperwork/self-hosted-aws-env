@@ -115,13 +115,13 @@ variable "bedrock_models" {
 
 # --- workers (queues.tf, ec2_workers.tf) ----------------------------------------------
 
-variable "models_uri" {
-  description = "Where your pods copy the model weights from instead of downloading them from Hugging Face: s3://bucket/prefix/ holding a copy of the models in temperwork's layout (prefix + manifests/<org>/<name>/<revision>.json, the files under prefix + hub/), or several comma-separated, tried in order. The workers' role may read them. A model not found there still comes from Hugging Face. Empty (the default): Hugging Face only."
-  type        = string
-  default     = ""
+variable "models" {
+  description = "Model weights your pods copy from your own S3 instead of downloading them from Hugging Face: the Hugging Face repo name => the full S3 path of a folder holding its files as Hugging Face has them (what `hf download <repo> --local-dir` leaves), e.g. { \"Qwen/Qwen-Image-Edit-2511\" = \"s3://acme-models/qwen-image-edit-2511/\" }. Each file must match the checksums the worker image is built with, or the model comes from Hugging Face. The workers' role may read those folders. Empty (the default): Hugging Face only."
+  type        = map(string)
+  default     = {}
   validation {
-    condition     = alltrue([for u in split(",", var.models_uri) : can(regex("^s3://[a-z0-9][a-z0-9.-]+[a-z0-9](/.*)?$", trimspace(u)))]) || var.models_uri == ""
-    error_message = "models_uri: s3://bucket/prefix/, or several comma-separated."
+    condition     = alltrue([for u in values(var.models) : can(regex("^s3://[a-z0-9][a-z0-9.-]+[a-z0-9](/.*)?$", u))])
+    error_message = "models: each path s3://bucket/folder/."
   }
 }
 

@@ -17,7 +17,7 @@ locals {
     STUDIO_CONTROL_URI   = local.control_uri
     STUDIO_LORA_URI      = local.lora_uri
     AWS_REGION           = local.region
-    MODELS_URI           = var.models_uri
+    MODELS               = local.models_setting
     TOKEN_PARAM          = var.enroll_token_parameter
     IDLE_S               = "0" # always on: the group keeps them
     # Every queue setting is given, empty when unused, so the script's

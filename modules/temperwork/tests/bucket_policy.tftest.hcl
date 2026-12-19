@@ -460,30 +460,30 @@ run "judge_worker_on_ec2_runs_the_api_queue" {
   }
 }
 
-run "models_uri_lets_the_workers_read_only_those_models" {
+run "models_let_the_workers_read_only_those_folders" {
   command = apply
   variables {
     vpc_endpoint_id = "vpce-gateway"
-    models_uri      = "s3://acme-models/hf/, s3://acme-models-replica"
+    models          = { "Qwen/Qwen-Image-Edit-2511" = "s3://acme-models/hf/2511/", "acme/other" = "s3://acme-models-replica" }
   }
   assert {
     condition = toset(one([for st in data.aws_iam_policy_document.worker.statement : st if st.sid == "Models"]).resources) == toset([
-    "arn:aws:s3:::acme-models/hf/*", "arn:aws:s3:::acme-models-replica/*"])
-    error_message = "models_uri: the workers read each bucket's prefix, nothing else"
+    "arn:aws:s3:::acme-models/hf/2511/*", "arn:aws:s3:::acme-models-replica/*"])
+    error_message = "models: the workers read each bucket's prefix, nothing else"
   }
   assert {
     condition     = one([for st in data.aws_iam_policy_document.worker.statement : st if st.sid == "Models"]).actions == toset(["s3:GetObject"])
-    error_message = "models_uri: read only"
+    error_message = "models: read only"
   }
 }
 
-run "no_models_uri_no_models_access" {
+run "no_models_no_models_access" {
   command = apply
   variables {
     vpc_endpoint_id = "vpce-gateway"
   }
   assert {
     condition     = length([for st in data.aws_iam_policy_document.worker.statement : st if st.sid == "Models"]) == 0
-    error_message = "without models_uri the workers read no other bucket"
+    error_message = "without models the workers read no other bucket"
   }
 }

@@ -81,13 +81,16 @@ You can mix them: each entry decides for itself.
 
 ## Model weights from your own S3
 
-By default a pod downloads its model's weights (40 to 70 GB) from Hugging Face the first time it starts on an instance, and keeps them in the instance's `/workspace` after that. To copy them from your own S3 instead (faster in the same region, and no Hugging Face access needed), keep a copy of the models in temperwork's layout in a bucket and set `models_uri`:
+By default a pod downloads its model's weights (40 to 70 GB) from Hugging Face the first time it starts on an instance, and keeps them in the instance's `/workspace` after that. To copy them from your own S3 instead (faster in the same region, and no Hugging Face access needed), give each model's folder in `models`:
 
 ```hcl
-models_uri = "s3://acme-models/temperwork/"   # several, comma-separated, are tried in order
+models = {
+  "Qwen/Qwen-Image-Edit-2511"                   = "s3://acme-models/qwen-image-edit-2511/"
+  "prithivMLmods/Qwen-Image-Edit-Rapid-AIO-V19" = "s3://acme-models/rapid-aio-v19/"
+}
 ```
 
-The layout: `<prefix>manifests/<org>/<name>/<revision>.json` (the model's files, each with its blob and size) and the files themselves under `<prefix>hub/models--<org>--<name>/blobs/<blob>`. Ask temperwork for a copy of the models you run. The module lets the workers' role read those prefixes (read only; a bucket in another account also needs its bucket policy to allow the role), passes the setting to the EC2 workers (`MODELS_URI` in `ec2-user-data.sh`), and adds `STUDIO_MODELS_URI` to `worker_env` for workers you run your own way. A model not found there still comes from Hugging Face.
+Each folder holds the repo's files as Hugging Face has them, e.g. `hf download Qwen/Qwen-Image-Edit-2511 --local-dir qwen-image-edit-2511 && aws s3 sync qwen-image-edit-2511 s3://acme-models/qwen-image-edit-2511/ --exclude '.cache/*'` (a Hugging Face cache's `models--<org>--<name>/` folder works too). Each worker image is built for one revision of each model and carries every file's checksum: the pod checks each file it copies, and a model with a file missing or not matching comes from Hugging Face instead (the pod's log says which file). The module lets the workers' role read those folders (read only; a bucket in another account also needs its bucket policy to allow the role), passes them to the EC2 workers (`MODELS` in `ec2-user-data.sh`), and adds `STUDIO_MODELS` to `worker_env` for workers you run your own way. A model not listed comes from Hugging Face.
 
 ## EC2 workers from the module
 
@@ -95,7 +98,7 @@ Give an entry, a judge model or `judge_worker` `instances` > 0, set `enroll_toke
 
 | Input | Default | |
 |---|---|---|
-| `ec2_subnet_ids` | (required) | Must reach temperwork.com, the image registry, Hugging Face (unless `models_uri` has every model) and S3 |
+| `ec2_subnet_ids` | (required) | Must reach temperwork.com, the image registry, Hugging Face (unless `models` has every model) and S3 |
 | `ec2_security_group_ids` | `[]` | Empty: one with no inbound and all outbound |
 | `environment_id` | `name` | The id you gave the environment in temperwork |
 

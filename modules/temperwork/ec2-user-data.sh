@@ -123,7 +123,7 @@ pod() {   # name, docker args for its device...
   # worker unseals it, once leased, only to this RAM disk: never to the
   # container's disk, and gone when the container stops.
   docker run "${common[@]}" --restart on-failure --name "$name" --hostname "$name" "$@" --ipc=host \
-    --tmpfs /run/temperwork:rw,nosuid,nodev,mode=0700,size=512m \
+    --tmpfs /run/temperwork:rw,exec,nosuid,nodev,mode=0700,size=512m \
     -v "$WS:/workspace" -e STUDIO_QUEUE_URL="$QUEUE_URL" -e STUDIO_TRAIN_QUEUE_URL="$TRAIN_QUEUE_URL" \
     -e STUDIO_MODEL_QUEUE_URL="$MODEL_QUEUE_URL" -e STUDIO_MODEL_QUEUE_ID="$MODEL_QUEUE_ID" -e STUDIO_QUEUE_ID="$QUEUE_ID" -e STUDIO_TRAIN_QUEUE_ID="$TRAIN_QUEUE_ID" \
     -e STUDIO_POD_MODEL="$POD_MODEL" -e STUDIO_POD_RUNS="$POD_RUNS" -e STUDIO_MODELS="$MODELS" \

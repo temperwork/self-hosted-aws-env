@@ -12,6 +12,7 @@ temperwork publishes the worker images on the GitHub Container Registry, public,
 | `ghcr.io/temperwork/qwen-image-edit-2511-trainer` | `qwen-image-edit-2511` | `training` |
 | `ghcr.io/temperwork/ltx-2.5` | `ltx-2.5` | `inference` |
 | `ghcr.io/temperwork/ltx-2.5-trainer` | `ltx-2.5` | `training` |
+| `ghcr.io/temperwork/qwen3-tts` | `qwen3-tts` | `inference` (text to speech; fits a `g6.xlarge`) |
 | `ghcr.io/temperwork/qwen-vl` | `qwen3-vl-8b`, `qwen2-audio-7b`, `qwen3.5-9b`, `qwopus-9b` | judge models (`judge_worker.models`) |
 | `ghcr.io/temperwork/judge-worker` | | the judge worker (`judge_worker.image`) |
 

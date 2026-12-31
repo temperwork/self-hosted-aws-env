@@ -198,7 +198,7 @@ The module has no `provider` block. It uses your `aws` provider and its region. 
 | `vpc_endpoint_id`, `vpc_endpoint_ids` | (one required) | Your S3 VPC endpoints: the only way temperwork's links to your data work. |
 | `enroll_token_parameter` | `""` | An SSM parameter holding the enrollment token. The worker role can then read it. Required when any worker runs on EC2. |
 | `workers` | `{}` | One entry per model and kind of work (`model`, `work`: `inference` or `training`, `image`, `instances`, ...), each with its own queue. See [docs/workers.md](docs/workers.md#workers-models-and-queues). |
-| `judge_worker` | `{}` | The judge worker's `image` and `instances`, and the judge models you host (`models`), each with its own queue. |
+| `judge_worker` | `{}` | The judge worker's `image` and `instances`, the judge models you host (`models`), each with its own queue, and `docker` to run [your own judge images](docs/workers.md#your-own-judge-images). |
 | `ec2_subnet_ids`, `ec2_security_group_ids` | `[]` | Where EC2 workers go. |
 | `bedrock_models` | `["anthropic.claude-*"]` | Bedrock models the judge worker may call for Claude (LLM judge steps and steps on the api queue), when the environment calls Claude via your Bedrock. Empty: no Bedrock access (Claude via the Claude API only). |
 | `environment_id` | `name` | The id you gave the environment in temperwork. |

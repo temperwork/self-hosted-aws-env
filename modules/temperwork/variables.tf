@@ -166,6 +166,10 @@ variable "judge_worker" {
       instance_type default m7i.large
       volume_size   GB, default 30
       ami_id        default: the latest Amazon Linux 2023
+      docker        true: it may also run your own judge images, on its instance's Docker
+                    (default false: temperwork's judges only). It then controls that Docker.
+      docker_images with docker: images to pull when an instance starts. Needed for
+                    private images; one in ECR is pulled with the workers' role.
       (It also runs steps on a provider's model, Claude or OpenAI, from the api
       queue, always made.)
       models        self-hosted judge models, keyed like workers (the key names the
@@ -180,6 +184,8 @@ variable "judge_worker" {
     instance_type = optional(string, "m7i.large")
     volume_size   = optional(number, 30)
     ami_id        = optional(string, "")
+    docker        = optional(bool, false)
+    docker_images = optional(list(string), [])
     models = optional(map(object({
       model         = string
       image         = optional(string, "")
@@ -193,6 +199,14 @@ variable "judge_worker" {
   validation {
     condition     = var.judge_worker.instances >= 0 && floor(var.judge_worker.instances) == var.judge_worker.instances && (var.judge_worker.instances == 0 || var.judge_worker.image != "")
     error_message = "judge_worker: instances is a whole number, 0 or more, and needs image."
+  }
+  validation {
+    condition     = var.judge_worker.docker || length(var.judge_worker.docker_images) == 0
+    error_message = "judge_worker: docker_images needs docker = true."
+  }
+  validation {
+    condition     = alltrue([for i in var.judge_worker.docker_images : can(regex("^[A-Za-z0-9][A-Za-z0-9._/:@-]*$", i))])
+    error_message = "judge_worker: docker_images are image names, such as 123456789012.dkr.ecr.us-west-2.amazonaws.com/acme-judge:1."
   }
 }
 

@@ -460,6 +460,53 @@ run "judge_worker_on_ec2_runs_the_api_queue" {
   }
 }
 
+run "judge_worker_without_docker_by_default" {
+  command = apply
+  variables {
+    vpc_endpoint_id        = "vpce-gateway"
+    judge_worker           = { image = "ghcr.io/example/judge-worker:customer-prod-latest", instances = 1 }
+    ec2_subnet_ids         = ["subnet-a"]
+    enroll_token_parameter = "/temperwork/enroll-token"
+  }
+  assert {
+    condition     = strcontains(base64decode(aws_launch_template.ec2_workers["judges"].user_data), "export JUDGE_DOCKER=''")
+    error_message = "the judge worker gets its instance's Docker only when asked"
+  }
+  assert {
+    condition     = length(aws_iam_role_policy_attachment.worker_ecr) == 0
+    error_message = "no ECR access without an image there"
+  }
+}
+
+run "judge_worker_with_docker_pulls_your_judge_images" {
+  command = apply
+  variables {
+    vpc_endpoint_id = "vpce-gateway"
+    judge_worker = { image = "ghcr.io/example/judge-worker:customer-prod-latest", instances = 1, docker = true,
+    docker_images = ["123456789012.dkr.ecr.us-west-2.amazonaws.com/acme-judge:1", "ghcr.io/acme/judge:2"] }
+    ec2_subnet_ids         = ["subnet-a"]
+    enroll_token_parameter = "/temperwork/enroll-token"
+  }
+  assert {
+    condition = alltrue([for want in ["export JUDGE_DOCKER='1'", "export JUDGE_DOCKER_IMAGES='123456789012.dkr.ecr.us-west-2.amazonaws.com/acme-judge:1 ghcr.io/acme/judge:2'"] :
+    strcontains(base64decode(aws_launch_template.ec2_workers["judges"].user_data), want)])
+    error_message = "docker and docker_images reach the instance"
+  }
+  assert {
+    condition     = length(aws_iam_role_policy_attachment.worker_ecr) == 1
+    error_message = "a judge image in ECR gives the workers' role pull access"
+  }
+}
+
+run "docker_images_need_docker" {
+  command = plan
+  variables {
+    vpc_endpoint_id = "vpce-gateway"
+    judge_worker    = { docker_images = ["ghcr.io/acme/judge:2"] }
+  }
+  expect_failures = [var.judge_worker]
+}
+
 run "models_let_the_workers_read_only_those_folders" {
   command = apply
   variables {

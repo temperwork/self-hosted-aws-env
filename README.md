@@ -172,7 +172,7 @@ To revoke access, delete the environment in temperwork and its workers stop with
 
 ```hcl
 module "temperwork" {
-  source = "github.com/temperwork/self-hosted-aws-env//modules/temperwork?ref=v0.5.1"
+  source = "github.com/temperwork/self-hosted-aws-env//modules/temperwork?ref=v0.5.2"
 
   name            = "acme"
   temperwork_role_arn = var.temperwork_role_arn

@@ -27,7 +27,7 @@ vpc_endpoint_ids = ["vpce-0123456789abcdef0"]
 # in SSM first: see docs/workers.md.
 # workers = {
 #   edit    = { model = "qwen-image-edit-2511", work = "inference", image = "ghcr.io/temperwork/qwen-image-edit-2511:customer-prod-latest", instances = 1 }
-#   trainer = { model = "qwen-image-edit-2511", work = "training", image = "ghcr.io/temperwork/qwen-image-edit-2511-trainer:customer-prod-latest" }
+#   trainer = { model = "qwen-image-edit-2511", work = "training", image = "ghcr.io/temperwork/qwen-image-edit-2511-trainer:customer-prod-latest", instance_type = "g7e.4xlarge" }
 # }
 # judge_worker = {
 #   image     = "ghcr.io/temperwork/judge-worker:customer-prod-latest"

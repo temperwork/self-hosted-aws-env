@@ -135,7 +135,10 @@ variable "workers" {
       work          inference or training
       image         the worker image serving that model (a customer-prod-latest tag)
       instances     always-on EC2 GPU instances running it (default 0: run it your own way)
-      instance_type default g6e.xlarge; one pod per GPU
+      instance_type default g7e.2xlarge (a 96 GB GPU), which the image and video models
+                    need; one pod per GPU. If you don't run those, a smaller one costs
+                    less: g6e.xlarge (48 GB) runs Qwen3-TTS. Training LoRAs on an image
+                    or video model needs g7e.4xlarge, for its memory
       volume_size   GB, default 200 (models take 40 to 70 GB unless the instance has local NVMe)
       ami_id        default: the latest AWS Deep Learning Base GPU AMI (Amazon Linux 2023)
     Self-hosted judge models go in judge_worker.models.
@@ -145,7 +148,7 @@ variable "workers" {
     work          = string
     image         = optional(string, "")
     instances     = optional(number, 0)
-    instance_type = optional(string, "g6e.xlarge")
+    instance_type = optional(string, "g7e.2xlarge") # for the image and video models; a smaller one is enough without them
     volume_size   = optional(number, 200)
     ami_id        = optional(string, "")
   }))

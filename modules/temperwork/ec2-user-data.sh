@@ -120,6 +120,7 @@ export STUDIO_ENROLL_TOKEN STUDIO_URL STUDIO_CONNECTION_ID STUDIO_CONTROL_URI ST
 set -x
 TOKEN=$(curl -sfX PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 300' || true)
 ITYPE=$(curl -sf -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-type || true)
+INSTANCE=$(curl -sf -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || hostname)
 
 common=(-d --stop-timeout 100 -e STUDIO_ENROLL_TOKEN -e STUDIO_URL
         -e STUDIO_CONNECTION_ID -e STUDIO_CONTROL_URI -e STUDIO_LORA_URI -e AWS_REGION)
@@ -162,7 +163,8 @@ if [ -n "$JUDGE_QUEUE_URL" ]; then
   # automation steps fail.
   mkdir -p "$WS/judge"
   docker rm -f judge 2>/dev/null || true
-  judge=(-v "$WS/judge:/state" -e STUDIO_JUDGE_STATE=/state -e STUDIO_JUDGE_QUEUE_URL="$JUDGE_QUEUE_URL" -e STUDIO_QUEUES="$JUDGE_QUEUES"
+  # Named by its instance: with several judge workers, temperwork shows each one.
+  judge=(-e STUDIO_WORKER_ID="judge-$INSTANCE" -v "$WS/judge:/state" -e STUDIO_JUDGE_STATE=/state -e STUDIO_JUDGE_QUEUE_URL="$JUDGE_QUEUE_URL" -e STUDIO_QUEUES="$JUDGE_QUEUES"
          -e STUDIO_API_QUEUE_URL="$API_QUEUE_URL" -e STUDIO_API_QUEUE_ID="$API_QUEUE_ID" "${idle_judge[@]}")
   if [ -n "$JUDGE_IMAGE" ]; then
     chown 65532:65532 "$WS/judge"

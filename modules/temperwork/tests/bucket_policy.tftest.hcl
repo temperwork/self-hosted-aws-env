@@ -386,8 +386,9 @@ run "ec2_workers" {
   }
   assert {
     condition = (aws_autoscaling_group.ec2_workers["edit"].min_size == 2 && aws_autoscaling_group.ec2_workers["edit"].max_size == 2
-    && aws_autoscaling_group.ec2_workers["edit"].desired_capacity == 2 && aws_launch_template.ec2_workers["trainer"].instance_type == "g7e.4xlarge")
-    error_message = "each group keeps exactly its entry's instances, of its instance type"
+      && aws_autoscaling_group.ec2_workers["edit"].desired_capacity == 2 && aws_launch_template.ec2_workers["trainer"].instance_type == "g7e.4xlarge"
+    && aws_launch_template.ec2_workers["edit"].instance_type == "g7e.2xlarge")
+    error_message = "each group keeps exactly its entry's instances, of its instance type; the default GPU fits the image models"
   }
   assert {
     condition = alltrue([for k, lt in aws_launch_template.ec2_workers :

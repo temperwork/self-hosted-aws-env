@@ -37,7 +37,7 @@ temperwork sends work only to the queues your environment lists (the `environmen
 ```hcl
 workers = {
   edit    = { model = "qwen-image-edit-2511", work = "inference", image = "ghcr.io/temperwork/qwen-image-edit-2511:customer-prod-latest", instances = 1 }
-  trainer = { model = "qwen-image-edit-2511", work = "training", image = "ghcr.io/temperwork/qwen-image-edit-2511-trainer:customer-prod-latest" }
+  trainer = { model = "qwen-image-edit-2511", work = "training", image = "ghcr.io/temperwork/qwen-image-edit-2511-trainer:customer-prod-latest", instance_type = "g7e.4xlarge" }
 }
 judge_worker = {
   image     = "ghcr.io/temperwork/judge-worker:customer-prod-latest"
@@ -54,9 +54,20 @@ The key of each entry (`edit`, `trainer`, `vl`) names its queue, `<name>-<key>.f
 | `work` | (required) | `workers` only: `inference` or `training` |
 | `image` | `""` | The worker image (required with `instances`) |
 | `instances` | `0` | Always-on EC2 instances running it. 0: run it your own way |
-| `instance_type` | `g6e.xlarge` | One pod per GPU |
+| `instance_type` | `workers`: `g7e.2xlarge`<br>`judge_worker.models`: `g6e.xlarge` | One pod per GPU. See [Choosing an instance type](#choosing-an-instance-type) |
 | `volume_size` | `200` | GB. Models take 40 to 70 GB unless the instance has local NVMe |
 | `ami_id` | latest Deep Learning Base GPU AMI (Amazon Linux 2023) | Needs Docker and the NVIDIA container toolkit |
+
+### Choosing an instance type
+
+| You run | Instance type |
+|---|---|
+| Qwen Image Edit or LTX-2.5 (`inference`) | `g7e.2xlarge`, the default |
+| Training LoRAs on either (`training`) | `g7e.4xlarge`: set it, the default has too little memory |
+| Qwen3-TTS only | `g6e.xlarge` or `g6.xlarge`, which cost less |
+| A judge model you host, `qwen3-vl-8b` or `qwen2-audio-7b` | `g6e.xlarge`, the default |
+
+If you don't plan to run the image or video models, set a smaller `instance_type`. Your account also needs the EC2 quota for G instances: a `g7e.2xlarge` counts as 8 vCPUs.
 
 `judge_worker` itself takes `image`, `instances` (default 0), `instance_type` (default `m7i.large`: it needs no GPU), `volume_size` (30) and `ami_id` (default: the latest Amazon Linux 2023). Without a judge model of its own, an LLM step on that model calls the model's API.
 
@@ -143,7 +154,7 @@ An image in ECR gets pull access automatically. Changing an entry updates its la
 
 ```bash
 aws ec2 run-instances \
-  --image-id <dlami-id> --instance-type g6e.xlarge \
+  --image-id <dlami-id> --instance-type g7e.2xlarge \
   --iam-instance-profile Name=$(terraform output -raw worker_instance_profile) \
   --subnet-id <subnet> --security-group-ids <sg> \
   --metadata-options HttpTokens=required,HttpPutResponseHopLimit=2 \

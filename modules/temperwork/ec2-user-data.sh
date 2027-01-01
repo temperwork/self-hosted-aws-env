@@ -58,7 +58,7 @@ API_QUEUE_URL="${API_QUEUE_URL-}"         # the judge worker also runs provider 
 API_QUEUE_ID="${API_QUEUE_ID-}"           # its id, conn:<id>:api (judge_worker.env STUDIO_API_QUEUE_ID)
 JUDGE_IMAGE="${JUDGE_IMAGE-}"                 # the judge worker image (ghcr.io/temperwork/judge-worker:customer-prod-latest); empty: IMAGE's worker, without automation judges
 JUDGE_DOCKER="${JUDGE_DOCKER-}"               # 1: the judge worker may run your own judge images, on this instance's Docker (docs/workers.md, "Your own judge images"); empty: temperwork's judges only
-JUDGE_DOCKER_IMAGES="${JUDGE_DOCKER_IMAGES-}" # with JUDGE_DOCKER: images to pull at boot, separated by spaces (needed for private ones; ECR is logged in to with the profile)
+JUDGE_DOCKER_IMAGES="${JUDGE_DOCKER_IMAGES-}" # with JUDGE_DOCKER: images to pull at boot, separated by spaces, so the first judge that names one needn't wait for it (ECR is logged in to with the profile)
 JUDGE_DOCKER_ARGS="${JUDGE_DOCKER_ARGS-}"     # with JUDGE_DOCKER: more docker run options for your images, such as --gpus all
 JUDGE_DOCKER_ENV_PARAM="${JUDGE_DOCKER_ENV_PARAM-}" # with JUDGE_DOCKER: an SSM parameter (SecureString) of NAME=value lines, your images' environment variables
 JUDGE_DOCKER_TIMEOUT="${JUDGE_DOCKER_TIMEOUT-}" # with JUDGE_DOCKER: seconds an image may take over a step's files (empty: 1800)
@@ -106,9 +106,10 @@ if [ -n "$JUDGE_QUEUE_URL" ] && [ -n "$JUDGE_DOCKER" ]; then   # your own judge 
     host=${image%%/*}
     if [[ $host == *.dkr.ecr.*.amazonaws.com ]]; then
       ecr_region=${host#*.dkr.ecr.}; ecr_region=${ecr_region%.amazonaws.com}
-      aws ecr get-login-password --region "$ecr_region" | docker login -u AWS --password-stdin "$host"
+      aws ecr get-login-password --region "$ecr_region" | docker login -u AWS --password-stdin "$host" || true
     fi
-    docker pull "$image"
+    # Only the judges that name it fail: the worker tries it again then.
+    docker pull "$image" || echo "[workers] $image: not pulled"
   done
 fi
 
@@ -119,6 +120,7 @@ export STUDIO_ENROLL_TOKEN STUDIO_URL STUDIO_CONNECTION_ID STUDIO_CONTROL_URI ST
 set -x
 TOKEN=$(curl -sfX PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 300' || true)
 ITYPE=$(curl -sf -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-type || true)
+INSTANCE=$(curl -sf -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || hostname)
 
 common=(-d --stop-timeout 100 -e STUDIO_ENROLL_TOKEN -e STUDIO_URL
         -e STUDIO_CONNECTION_ID -e STUDIO_CONTROL_URI -e STUDIO_LORA_URI -e AWS_REGION)
@@ -161,7 +163,8 @@ if [ -n "$JUDGE_QUEUE_URL" ]; then
   # automation steps fail.
   mkdir -p "$WS/judge"
   docker rm -f judge 2>/dev/null || true
-  judge=(-v "$WS/judge:/state" -e STUDIO_JUDGE_STATE=/state -e STUDIO_JUDGE_QUEUE_URL="$JUDGE_QUEUE_URL" -e STUDIO_QUEUES="$JUDGE_QUEUES"
+  # Named by its instance: with several judge workers, temperwork shows each one.
+  judge=(-e STUDIO_WORKER_ID="judge-$INSTANCE" -v "$WS/judge:/state" -e STUDIO_JUDGE_STATE=/state -e STUDIO_JUDGE_QUEUE_URL="$JUDGE_QUEUE_URL" -e STUDIO_QUEUES="$JUDGE_QUEUES"
          -e STUDIO_API_QUEUE_URL="$API_QUEUE_URL" -e STUDIO_API_QUEUE_ID="$API_QUEUE_ID" "${idle_judge[@]}")
   if [ -n "$JUDGE_IMAGE" ]; then
     chown 65532:65532 "$WS/judge"

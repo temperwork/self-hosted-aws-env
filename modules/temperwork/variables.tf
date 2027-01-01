@@ -168,8 +168,8 @@ variable "judge_worker" {
       ami_id        default: the latest Amazon Linux 2023
       docker        true: it may also run your own judge images, on its instance's Docker
                     (default false: temperwork's judges only). It then controls that Docker.
-      docker_images with docker: images to pull when an instance starts. Needed for
-                    private images; one in ECR is pulled with the workers' role.
+      docker_images with docker: images to pull when an instance starts, so the first
+                    judge that names one needn't wait. Optional.
       docker_args   with docker: more docker run options for your images, such as
                     "--gpus all" or "--network none". By default they run as ordinary
                     containers: the network, a writable disk, no memory cap.

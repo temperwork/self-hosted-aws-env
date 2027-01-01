@@ -512,7 +512,7 @@ run "judge_worker_with_docker_pulls_your_judge_images" {
   }
   assert {
     condition     = length(aws_iam_role_policy_attachment.worker_ecr) == 1
-    error_message = "a judge image in ECR gives the workers' role pull access"
+    error_message = "docker gives the workers' role pull access to ECR"
   }
 }
 

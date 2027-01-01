@@ -98,7 +98,7 @@ Your workers are the data plane's compute. This is the role they run with.
 | `bedrock-mantle:CreateInference` | `*` (the Bedrock Messages API takes no resource) | The same, through the Messages API. None with `bedrock_models = []` |
 | `ssm:GetParameter` | `arn:aws:ssm:<region>:<account>:parameter/temperwork/enroll-token` (the value of `enroll_token_parameter`, only if set) | Read the enrollment token at boot |
 
-With EC2 workers running an image in ECR, or a judge image there (`judge_worker.docker_images`), the role also gets `AmazonEC2ContainerRegistryReadOnly`, to pull it. The EC2 workers' instances use IMDSv2 only, and their security group (unless you give your own) allows no inbound traffic.
+With EC2 workers running an image in ECR, or with `judge_worker.docker = true` (a judge may name an image there), the role also gets `AmazonEC2ContainerRegistryReadOnly`, to pull it. The EC2 workers' instances use IMDSv2 only, and their security group (unless you give your own) allows no inbound traffic.
 
 With `judge_worker.docker = true` (off by default), the judge worker's container gets its instance's Docker socket, to run your own judge images. That amounts to root on that instance, and so to everything the workers' role can do. The judge images run as ordinary containers, with the network, and can get the workers' role from the instance: use images you trust, or set `docker_args = "--network none"`. With `docker_env_parameter`, the role can also read that SSM parameter.
 

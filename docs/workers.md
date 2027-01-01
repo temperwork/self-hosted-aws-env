@@ -76,7 +76,7 @@ judge_worker = {
 | Field | Default | |
 |---|---|---|
 | `docker` | `false` | Gives the judge worker its instance's Docker |
-| `docker_images` | `[]` | Images pulled when an instance starts. List every private image; a public one is also pulled the first time a judge uses it. An ECR image is pulled with the workers' role |
+| `docker_images` | `[]` | Optional: images to pull when an instance starts, so the first judge that uses one needn't wait |
 | `docker_env_parameter` | `""` | An SSM parameter (SecureString) of `NAME=value` lines, given to your images as environment variables, such as API keys |
 | `docker_args` | `""` | More `docker run` options for your images, such as `--gpus all`, `--memory 8g` or `--network none` |
 | `docker_timeout` | `1800` | Seconds an image may take over a step's files. Past it the container is removed |
@@ -87,7 +87,9 @@ judge_worker = {
 - For a GPU, give `judge_worker` a GPU `instance_type`, an `ami_id` with the NVIDIA container toolkit and a larger `volume_size`, and set `docker_args = "--gpus all"`.
 - The variables are read when an instance starts. After changing them, replace the instance.
 - Running without the sandbox, `docker_args` and `docker_env_parameter` need a judge worker image published after December 31, 2026. Earlier ones run your images with no network and a read-only disk.
-- An image is pulled once per instance. Publish a change under a new tag, add it to `docker_images`, apply, and replace the instance.
+- A judge's step names the image, and it is pulled the first time a judge uses it: from Amazon ECR with the workers' role (`docker = true` gives it read access to ECR), or from any public registry. For a repository in another AWS account, its policy must let that role pull. The module can't sign in to other private registries: copy the image to ECR.
+- A judge worker started before this release of the module pulls an ECR image only if it is in `docker_images`. Replace the instance to get the newest judge worker.
+- A tag is pulled once per instance. Publish a change under a new tag, and name it in the judge.
 - On your own instances, set `JUDGE_DOCKER=1` and the other `JUDGE_DOCKER_` settings in `ec2-user-data.sh`. On ECS Fargate, or on Kubernetes without a Docker socket, the judge worker runs temperwork's judges only.
 
 ## The enrollment token

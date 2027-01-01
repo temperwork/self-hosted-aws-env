@@ -57,6 +57,8 @@ JUDGE_QUEUES="${JUDGE_QUEUES-}"           # the judge worker's self-hosted judge
 API_QUEUE_URL="${API_QUEUE_URL-}"         # the judge worker also runs provider models' steps from the api queue (judge_worker.env STUDIO_API_QUEUE_URL)
 API_QUEUE_ID="${API_QUEUE_ID-}"           # its id, conn:<id>:api (judge_worker.env STUDIO_API_QUEUE_ID)
 JUDGE_IMAGE="${JUDGE_IMAGE-}"                 # the judge worker image (ghcr.io/temperwork/judge-worker:customer-prod-latest); empty: IMAGE's worker, without automation judges
+JUDGE_DOCKER="${JUDGE_DOCKER-}"               # 1: the judge worker may run your own judge images, on this instance's Docker (docs/workers.md, "Your own judge images"); empty: temperwork's judges only
+JUDGE_DOCKER_IMAGES="${JUDGE_DOCKER_IMAGES-}" # with JUDGE_DOCKER: images to pull at boot, separated by spaces (needed for private ones; ECR is logged in to with the profile)
 TOKEN_PARAM="${TOKEN_PARAM-/temperwork/enroll-token}"   # the SSM parameter (SecureString) holding the enrollment token
 ROOT_SHA256="${ROOT_SHA256-}"                 # only for an image not pinned to temperwork.com's root (the customer images are): that root's fingerprint
 IDLE_S="${IDLE_S-600}"                     # a worker leaves after its queue has been empty this long (0: never; always-on workers)
@@ -96,6 +98,16 @@ for image in "${images[@]}"; do
   fi
   docker pull "$image"
 done
+if [ -n "$JUDGE_QUEUE_URL" ] && [ -n "$JUDGE_DOCKER" ]; then   # your own judge images: the judge worker uses what is here
+  for image in $JUDGE_DOCKER_IMAGES; do
+    host=${image%%/*}
+    if [[ $host == *.dkr.ecr.*.amazonaws.com ]]; then
+      ecr_region=${host#*.dkr.ecr.}; ecr_region=${ecr_region%.amazonaws.com}
+      aws ecr get-login-password --region "$ecr_region" | docker login -u AWS --password-stdin "$host"
+    fi
+    docker pull "$image"
+  done
+fi
 
 set +x
 STUDIO_ENROLL_TOKEN=$(aws ssm get-parameter --region "$AWS_REGION" --name "$TOKEN_PARAM" --with-decryption \
@@ -150,6 +162,13 @@ if [ -n "$JUDGE_QUEUE_URL" ]; then
          -e STUDIO_API_QUEUE_URL="$API_QUEUE_URL" -e STUDIO_API_QUEUE_ID="$API_QUEUE_ID" "${idle_judge[@]}")
   if [ -n "$JUDGE_IMAGE" ]; then
     chown 65532:65532 "$WS/judge"
+    if [ -n "$JUDGE_DOCKER" ]; then
+      # Your own judge images run on this instance's Docker, started by the judge worker. It
+      # hands each one a folder of files, which must be at the same path for it and for Docker.
+      install -d -o 65532 -g 65532 "$WS/judge-files"
+      judge+=(-v /var/run/docker.sock:/var/run/docker.sock --group-add "$(stat -c %g /var/run/docker.sock)"
+              -e STUDIO_JUDGE_DOCKER=/opt/docker/docker -v "$WS/judge-files:$WS/judge-files" -e TMPDIR="$WS/judge-files")
+    fi
     docker run "${common[@]}" --name judge --hostname judge "${judge[@]}" "$JUDGE_IMAGE"
   else
     docker run "${common[@]}" --name judge --hostname judge --entrypoint /opt/qwen/temperwork-worker \

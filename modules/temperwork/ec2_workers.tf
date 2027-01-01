@@ -35,6 +35,9 @@ locals {
     API_QUEUE_URL   = ""
     API_QUEUE_ID    = ""
     JUDGE_IMAGE     = ""
+    JUDGE_DOCKER    = ""
+
+    JUDGE_DOCKER_IMAGES = ""
   }
 
   # The judge worker's self-hosted judge models: their judging queues.
@@ -81,6 +84,9 @@ locals {
         API_QUEUE_URL   = aws_sqs_queue.api.url
         API_QUEUE_ID    = local.api_queue_id
         JUDGE_IMAGE     = var.judge_worker.image
+        JUDGE_DOCKER    = var.judge_worker.docker ? "1" : ""
+
+        JUDGE_DOCKER_IMAGES = join(" ", var.judge_worker.docker_images)
       })
     } } : {},
   )
@@ -88,7 +94,7 @@ locals {
   any_fleet    = length(local.fleets) > 0
   need_gpu_ami = anytrue([for f in local.fleets : f.gpu && f.ami_id == ""])
   need_cpu_ami = anytrue([for f in local.fleets : !f.gpu && f.ami_id == ""])
-  ecr          = anytrue([for f in local.fleets : length(regexall("\\.dkr\\.ecr\\.", f.image)) > 0])
+  ecr          = anytrue([for f in local.fleets : length(regexall("\\.dkr\\.ecr\\.", "${f.image} ${f.settings.JUDGE_DOCKER_IMAGES}")) > 0])
   own_sg       = local.any_fleet && length(var.ec2_security_group_ids) == 0 && length(var.ec2_subnet_ids) > 0
   sg_ids       = length(var.ec2_security_group_ids) > 0 ? var.ec2_security_group_ids : aws_security_group.ec2_workers[*].id
 

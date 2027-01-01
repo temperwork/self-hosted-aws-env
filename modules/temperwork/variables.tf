@@ -108,9 +108,9 @@ variable "ec2_security_group_ids" {
 }
 
 variable "bedrock_models" {
-  description = "Bedrock model ids (wildcards allowed) the judge worker may call for Claude (LLM judge steps, and steps on the api queue), directly or through an inference profile, when the environment calls Claude via your Bedrock. Empty: none, and no Bedrock access (Claude via the Claude API only)."
+  description = "Bedrock model ids (wildcards allowed) the judge worker may call (LLM judge steps, and steps on the api queue), directly or through an inference profile: Claude, when the environment calls Claude via your Bedrock, and Amazon Nova, which always runs on your Bedrock. Empty: none, and no Bedrock access (Claude via the Claude API only, and no Nova)."
   type        = list(string)
-  default     = ["anthropic.claude-*"]
+  default     = ["anthropic.claude-*", "amazon.nova-*"]
 }
 
 # --- workers (queues.tf, ec2_workers.tf) ----------------------------------------------

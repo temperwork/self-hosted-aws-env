@@ -270,6 +270,24 @@ run "bedrock_models" {
   }
 }
 
+run "default_bedrock_models" {
+  command = apply
+  variables {
+    vpc_endpoint_id = "vpce-gateway"
+  }
+  assert {
+    condition = toset(one([for st in data.aws_iam_policy_document.worker.statement : st.resources if st.sid == "LlmJudges"])) == toset([
+      "arn:aws:bedrock:*::foundation-model/anthropic.claude-*",
+      "arn:aws:bedrock:::foundation-model/anthropic.claude-*",
+      "arn:aws:bedrock:*:*:inference-profile/*anthropic.claude-*",
+      "arn:aws:bedrock:*::foundation-model/amazon.nova-*",
+      "arn:aws:bedrock:::foundation-model/amazon.nova-*",
+      "arn:aws:bedrock:*:*:inference-profile/*amazon.nova-*",
+    ])
+    error_message = "by default the workers may call Claude and Amazon Nova, and no other Bedrock model"
+  }
+}
+
 run "no_bedrock_models" {
   command = apply
   variables {

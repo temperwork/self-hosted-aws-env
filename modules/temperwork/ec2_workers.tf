@@ -37,7 +37,10 @@ locals {
     JUDGE_IMAGE     = ""
     JUDGE_DOCKER    = ""
 
-    JUDGE_DOCKER_IMAGES = ""
+    JUDGE_DOCKER_IMAGES    = ""
+    JUDGE_DOCKER_ARGS      = ""
+    JUDGE_DOCKER_ENV_PARAM = ""
+    JUDGE_DOCKER_TIMEOUT   = ""
   }
 
   # The judge worker's self-hosted judge models: their judging queues.
@@ -86,7 +89,10 @@ locals {
         JUDGE_IMAGE     = var.judge_worker.image
         JUDGE_DOCKER    = var.judge_worker.docker ? "1" : ""
 
-        JUDGE_DOCKER_IMAGES = join(" ", var.judge_worker.docker_images)
+        JUDGE_DOCKER_IMAGES    = join(" ", var.judge_worker.docker_images)
+        JUDGE_DOCKER_ARGS      = var.judge_worker.docker_args
+        JUDGE_DOCKER_ENV_PARAM = var.judge_worker.docker_env_parameter
+        JUDGE_DOCKER_TIMEOUT   = var.judge_worker.docker ? tostring(var.judge_worker.docker_timeout) : ""
       })
     } } : {},
   )

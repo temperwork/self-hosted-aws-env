@@ -77,11 +77,18 @@ judge_worker = {
 |---|---|---|
 | `docker` | `false` | Gives the judge worker its instance's Docker |
 | `docker_images` | `[]` | Images pulled when an instance starts. List every private image; a public one is also pulled the first time a judge uses it. An ECR image is pulled with the workers' role |
+| `docker_env_parameter` | `""` | An SSM parameter (SecureString) of `NAME=value` lines, given to your images as environment variables, such as API keys |
+| `docker_args` | `""` | More `docker run` options for your images, such as `--gpus all`, `--memory 8g` or `--network none` |
+| `docker_timeout` | `1800` | Seconds an image may take over a step's files. Past it the container is removed |
 
 - With `docker = true` the judge worker controls Docker on its instance, which amounts to root there. Give it an instance that does nothing else (the module's judge worker has one to itself).
-- Your images run with no network, no AWS credentials, a read-only disk, 4 GB of memory and no GPU.
+- Your images run as ordinary containers, with the network and a writable disk. temperwork doesn't restrict what they do: use images you trust. Anyone who can edit a judge in this environment chooses which image runs.
+- On the module's instances an image can also get the workers' role from the instance, and so read and write your data bucket. To stop that, set `docker_args = "--network none"`, which takes away the network too. For more AWS access, attach a policy to `worker_role_name`.
+- For a GPU, give `judge_worker` a GPU `instance_type`, an `ami_id` with the NVIDIA container toolkit and a larger `volume_size`, and set `docker_args = "--gpus all"`.
+- The variables are read when an instance starts. After changing them, replace the instance.
+- Running without the sandbox, `docker_args` and `docker_env_parameter` need a judge worker image published after December 31, 2026. Earlier ones run your images with no network and a read-only disk.
 - An image is pulled once per instance. Publish a change under a new tag, add it to `docker_images`, apply, and replace the instance.
-- On your own instances, set `JUDGE_DOCKER=1` and `JUDGE_DOCKER_IMAGES` in `ec2-user-data.sh`. On ECS Fargate, or on Kubernetes without a Docker socket, the judge worker runs temperwork's judges only.
+- On your own instances, set `JUDGE_DOCKER=1` and the other `JUDGE_DOCKER_` settings in `ec2-user-data.sh`. On ECS Fargate, or on Kubernetes without a Docker socket, the judge worker runs temperwork's judges only.
 
 ## The enrollment token
 

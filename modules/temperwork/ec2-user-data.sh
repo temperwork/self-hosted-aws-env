@@ -59,6 +59,9 @@ API_QUEUE_ID="${API_QUEUE_ID-}"           # its id, conn:<id>:api (judge_worker.
 JUDGE_IMAGE="${JUDGE_IMAGE-}"                 # the judge worker image (ghcr.io/temperwork/judge-worker:customer-prod-latest); empty: IMAGE's worker, without automation judges
 JUDGE_DOCKER="${JUDGE_DOCKER-}"               # 1: the judge worker may run your own judge images, on this instance's Docker (docs/workers.md, "Your own judge images"); empty: temperwork's judges only
 JUDGE_DOCKER_IMAGES="${JUDGE_DOCKER_IMAGES-}" # with JUDGE_DOCKER: images to pull at boot, separated by spaces (needed for private ones; ECR is logged in to with the profile)
+JUDGE_DOCKER_ARGS="${JUDGE_DOCKER_ARGS-}"     # with JUDGE_DOCKER: more docker run options for your images, such as --gpus all
+JUDGE_DOCKER_ENV_PARAM="${JUDGE_DOCKER_ENV_PARAM-}" # with JUDGE_DOCKER: an SSM parameter (SecureString) of NAME=value lines, your images' environment variables
+JUDGE_DOCKER_TIMEOUT="${JUDGE_DOCKER_TIMEOUT-}" # with JUDGE_DOCKER: seconds an image may take over a step's files (empty: 1800)
 TOKEN_PARAM="${TOKEN_PARAM-/temperwork/enroll-token}"   # the SSM parameter (SecureString) holding the enrollment token
 ROOT_SHA256="${ROOT_SHA256-}"                 # only for an image not pinned to temperwork.com's root (the customer images are): that root's fingerprint
 IDLE_S="${IDLE_S-600}"                     # a worker leaves after its queue has been empty this long (0: never; always-on workers)
@@ -168,6 +171,15 @@ if [ -n "$JUDGE_QUEUE_URL" ]; then
       install -d -o 65532 -g 65532 "$WS/judge-files"
       judge+=(-v /var/run/docker.sock:/var/run/docker.sock --group-add "$(stat -c %g /var/run/docker.sock)"
               -e STUDIO_JUDGE_DOCKER=/opt/docker/docker -v "$WS/judge-files:$WS/judge-files" -e TMPDIR="$WS/judge-files")
+      [ -n "$JUDGE_DOCKER_TIMEOUT" ] && judge+=(-e STUDIO_JUDGE_DOCKER_TIMEOUT="$JUDGE_DOCKER_TIMEOUT")
+      if [ -n "$JUDGE_DOCKER_ENV_PARAM" ]; then   # its values go in a file only the judge worker reads, not in this log
+        install -d -m 700 -o 65532 -g 65532 "$WS/judge-env"
+        aws ssm get-parameter --region "$AWS_REGION" --name "$JUDGE_DOCKER_ENV_PARAM" --with-decryption \
+          --query Parameter.Value --output text | install -m 400 -o 65532 -g 65532 /dev/stdin "$WS/judge-env/env"
+        judge+=(-v "$WS/judge-env:/judge-env:ro")
+        JUDGE_DOCKER_ARGS="--env-file /judge-env/env $JUDGE_DOCKER_ARGS"
+      fi
+      [ -n "$JUDGE_DOCKER_ARGS" ] && judge+=(-e STUDIO_JUDGE_DOCKER_ARGS="$JUDGE_DOCKER_ARGS")
     fi
     docker run "${common[@]}" --name judge --hostname judge "${judge[@]}" "$JUDGE_IMAGE"
   else

@@ -516,6 +516,26 @@ run "judge_worker_with_docker_pulls_your_judge_images" {
   }
 }
 
+run "judge_images_get_your_options_and_variables" {
+  command = apply
+  variables {
+    vpc_endpoint_id = "vpce-gateway"
+    judge_worker = { image = "ghcr.io/example/judge-worker:customer-prod-latest", instances = 1, docker = true,
+    docker_args = "--gpus all", docker_env_parameter = "/acme/judge-env", docker_timeout = 7200 }
+    ec2_subnet_ids         = ["subnet-a"]
+    enroll_token_parameter = "/temperwork/enroll-token"
+  }
+  assert {
+    condition = alltrue([for want in ["export JUDGE_DOCKER_ARGS='--gpus all'", "export JUDGE_DOCKER_ENV_PARAM='/acme/judge-env'", "export JUDGE_DOCKER_TIMEOUT='7200'"] :
+    strcontains(base64decode(aws_launch_template.ec2_workers["judges"].user_data), want)])
+    error_message = "the options, the variables' parameter and the time limit reach the instance"
+  }
+  assert {
+    condition     = endswith(one(one([for st in data.aws_iam_policy_document.worker.statement : st.resources if st.sid == "JudgeImageEnv"])), ":parameter/acme/judge-env")
+    error_message = "the workers' role may read that one parameter"
+  }
+}
+
 run "docker_images_need_docker" {
   command = plan
   variables {

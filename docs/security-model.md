@@ -100,7 +100,7 @@ Your workers are the data plane's compute. This is the role they run with.
 
 With EC2 workers running an image in ECR, or a judge image there (`judge_worker.docker_images`), the role also gets `AmazonEC2ContainerRegistryReadOnly`, to pull it. The EC2 workers' instances use IMDSv2 only, and their security group (unless you give your own) allows no inbound traffic.
 
-With `judge_worker.docker = true` (off by default), the judge worker's container gets its instance's Docker socket, to run your own judge images. That amounts to root on that instance, and so to everything the workers' role can do. The judge images themselves get no network, no credentials and a read-only disk.
+With `judge_worker.docker = true` (off by default), the judge worker's container gets its instance's Docker socket, to run your own judge images. That amounts to root on that instance, and so to everything the workers' role can do. The judge images run as ordinary containers, with the network, and can get the workers' role from the instance: use images you trust, or set `docker_args = "--network none"`. With `docker_env_parameter`, the role can also read that SSM parameter.
 
 Workers **can't enable** Bedrock models: they have no AWS Marketplace access. An admin enables the Anthropic models in your account first (see the README's prerequisites). Until then, a judge's LLM steps fail with an error saying the model isn't enabled.
 

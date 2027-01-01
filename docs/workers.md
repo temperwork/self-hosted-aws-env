@@ -1,6 +1,6 @@
 # Running workers
 
-Workers are temperwork's compiled worker, `temperwork-worker`, packaged in container images. They run in your account with the role this repository creates. They take work from your queues, read inputs from your data bucket, write outputs back to it, update run records in the control bucket, and call temperwork.com only to hold a lease for their certificate.
+Workers are temperwork's compiled worker, `temperwork-worker`, packaged in container images. They run in your account with the role this repository creates. They take work from your queues, read inputs from your data bucket, write outputs back to it, update run records in the control bucket, and call temperwork.com to hold a lease for their certificate, report that they're alive, and hand back the lists of files a run made (dataset, judgement and LoRA lists: names and metadata, never file contents).
 
 ## Images
 
@@ -176,10 +176,10 @@ The images aren't tied to EC2. Leave an entry's `instances` at 0 and run its ima
 - **Its queue**: it takes work from it.
 - **The control bucket**: it reads the run records the control plane wrote and updates them.
 - **The data bucket**: it reads inputs and writes outputs.
-- **temperwork.com**: it enrolls, then holds a lease for its certificate.
+- **temperwork.com**: it enrolls, holds a lease for its certificate, sends a heartbeat, and hands back the file lists of the runs it finishes (names and metadata only). If temperwork.com doesn't take those, the worker writes them to the control bucket instead.
 - **The judge worker only, with the Claude API or OpenAI's models**: `api.anthropic.com` and `api.openai.com` (through a NAT gateway or proxy if it runs in a private subnet). Claude via your Bedrock needs neither.
 
-The control plane only ever talks to the queues and the control bucket, so it doesn't matter to temperwork where your workers run. The module's outputs have everything a worker needs:
+The control plane only talks to the queues, the control bucket and the worker's own calls, so it doesn't matter to temperwork where your workers run. The module's outputs have everything a worker needs:
 
 | Output | |
 |---|---|

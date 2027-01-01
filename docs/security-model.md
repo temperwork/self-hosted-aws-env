@@ -21,7 +21,7 @@ The module keeps the control plane's records apart from your data. **These are t
 | Bucket | Default name | What's in it | The control plane can |
 |---|---|---|---|
 | **Data bucket** | `<name>-data`, or your own `bucket` | Your datasets, anywhere in the bucket. Run outputs under `<prefix>datasets/`. Trained LoRAs under `<prefix>loras/`. Your workers write all of these. | **Read only**, and only through links it signs that work through your VPC endpoints. **Never write.** |
-| **Control bucket** | `<name>-control`, or your own `control_bucket` | Records only, under `.studio/`: execution records, pipeline snapshots, worker heartbeats, dataset manifests (file lists and metadata, no file contents) | Read and write `.studio/` |
+| **Control bucket** | `<name>-control`, or your own `control_bucket` | Records only, under `.studio/`: execution records and run progress. Workers send their heartbeats and the file lists of finished runs (names and metadata, no file contents) to temperwork.com, and write them here only if temperwork.com doesn't take them | Read and write `.studio/` |
 
 The control bucket is the only S3 location the control plane can write. The module won't accept the same bucket for both.
 

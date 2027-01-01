@@ -102,6 +102,14 @@ data "aws_iam_policy_document" "worker" {
       resources = ["arn:${local.partition}:ssm:${local.region}:${data.aws_caller_identity.current.account_id}:parameter${var.enroll_token_parameter}"]
     }
   }
+  dynamic "statement" { # your own judge images' environment variables
+    for_each = var.judge_worker.docker_env_parameter != "" ? [1] : []
+    content {
+      sid       = "JudgeImageEnv"
+      actions   = ["ssm:GetParameter"]
+      resources = ["arn:${local.partition}:ssm:${local.region}:${data.aws_caller_identity.current.account_id}:parameter${var.judge_worker.docker_env_parameter}"]
+    }
+  }
 }
 
 resource "aws_iam_role_policy" "worker" {

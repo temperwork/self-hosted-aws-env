@@ -39,7 +39,8 @@ The worker images are public on `ghcr.io/temperwork`: see [Running workers](docs
 
 - An AWS account, and credentials that can create IAM roles, S3 buckets and SQS queues (and VPC resources if you use `examples/complete`).
 - [Terraform](https://developer.hashicorp.com/terraform/install) 1.5 or newer, or OpenTofu 1.6 or newer.
-- If you'll run Claude (LLM judge steps, or pipeline steps on a Claude model) with the environment's **Claude via** set to **Your Bedrock** (the default): the Anthropic Claude models **enabled in Amazon Bedrock** in your account (Bedrock console → Model access), in your region and in the regions of the US or global inference profiles you use. Workers can't enable models themselves. With **Claude API** instead, the environment keeps your own Anthropic key, Bedrock isn't needed (set `bedrock_models = []`), and the judge worker needs a way out to `api.anthropic.com` (and `api.openai.com` for OpenAI's models).
+- If you'll run Claude (LLM judge steps, or pipeline steps on a Claude model) with the environment's **Claude via** set to **Your Bedrock** (the default): the Anthropic Claude models **enabled in Amazon Bedrock** in your account (Bedrock console → Model access), in your region and in the regions of the US or global inference profiles you use. Workers can't enable models themselves. With **Claude API** instead, the environment keeps your own Anthropic key, Bedrock isn't needed for Claude (set `bedrock_models = ["amazon.nova-*"]`, or `[]` if you don't use Amazon Nova either), and the judge worker needs a way out to `api.anthropic.com` (and `api.openai.com` for OpenAI's models).
+- If you'll run Amazon Nova (temperwork's judge templates use Nova 2 Lite): the Nova models you use **available in Amazon Bedrock** in your account, in your region and in the regions of its US inference profile. Nova runs only on your Bedrock, so it needs no key.
 - A temperwork account. Open **Settings → Environments → Add environment** in temperwork. The form shows two values you'll need:
   - the **role ARN**: the control plane's own role, which your account will trust
   - a random **external id**
@@ -198,9 +199,9 @@ The module has no `provider` block. It uses your `aws` provider and its region. 
 | `vpc_endpoint_id`, `vpc_endpoint_ids` | (one required) | Your S3 VPC endpoints: the only way temperwork's links to your data work. |
 | `enroll_token_parameter` | `""` | An SSM parameter holding the enrollment token. The worker role can then read it. Required when any worker runs on EC2. |
 | `workers` | `{}` | One entry per model and kind of work (`model`, `work`: `inference` or `training`, `image`, `instances`, ...), each with its own queue. See [docs/workers.md](docs/workers.md#workers-models-and-queues). |
-| `judge_worker` | `{}` | The judge worker's `image` and `instances`, and the judge models you host (`models`), each with its own queue. |
+| `judge_worker` | `{}` | The judge worker's `image` and `instances`, the judge models you host (`models`), each with its own queue, and `docker` to run [your own judge images](docs/workers.md#your-own-judge-images). |
 | `ec2_subnet_ids`, `ec2_security_group_ids` | `[]` | Where EC2 workers go. |
-| `bedrock_models` | `["anthropic.claude-*"]` | Bedrock models the judge worker may call for Claude (LLM judge steps and steps on the api queue), when the environment calls Claude via your Bedrock. Empty: no Bedrock access (Claude via the Claude API only). |
+| `bedrock_models` | `["anthropic.claude-*", "amazon.nova-*"]` | Bedrock models the judge worker may call (LLM judge steps and steps on the api queue): Claude, when the environment calls Claude via your Bedrock, and Amazon Nova. Empty: no Bedrock access (Claude via the Claude API only, and no Nova). |
 | `environment_id` | `name` | The id you gave the environment in temperwork. |
 
 ### Outputs

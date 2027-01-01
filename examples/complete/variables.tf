@@ -81,7 +81,7 @@ variable "judge_worker" {
 }
 
 variable "bedrock_models" {
-  description = "Bedrock model ids (wildcards allowed) the judge worker may call for Claude, when the environment calls Claude via your Bedrock. Empty: no Bedrock access."
+  description = "Bedrock model ids (wildcards allowed) the judge worker may call: Claude, when the environment calls Claude via your Bedrock, and Amazon Nova. Empty: no Bedrock access."
   type        = list(string)
-  default     = ["anthropic.claude-*"]
+  default     = ["anthropic.claude-*", "amazon.nova-*"]
 }

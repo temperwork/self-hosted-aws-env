@@ -108,9 +108,9 @@ variable "ec2_security_group_ids" {
 }
 
 variable "bedrock_models" {
-  description = "Bedrock model ids (wildcards allowed) the judge worker may call for Claude (LLM judge steps, and steps on the api queue), directly or through an inference profile, when the environment calls Claude via your Bedrock. Empty: none, and no Bedrock access (Claude via the Claude API only)."
+  description = "Bedrock model ids (wildcards allowed) the judge worker may call (LLM judge steps, and steps on the api queue), directly or through an inference profile: Claude, when the environment calls Claude via your Bedrock, and Amazon Nova, which always runs on your Bedrock. Empty: none, and no Bedrock access (Claude via the Claude API only, and no Nova)."
   type        = list(string)
-  default     = ["anthropic.claude-*"]
+  default     = ["anthropic.claude-*", "amazon.nova-*"]
 }
 
 # --- workers (queues.tf, ec2_workers.tf) ----------------------------------------------
@@ -166,6 +166,16 @@ variable "judge_worker" {
       instance_type default m7i.large
       volume_size   GB, default 30
       ami_id        default: the latest Amazon Linux 2023
+      docker        true: it may also run your own judge images, on its instance's Docker
+                    (default false: temperwork's judges only). It then controls that Docker.
+      docker_images with docker: images to pull when an instance starts. Needed for
+                    private images; one in ECR is pulled with the workers' role.
+      docker_args   with docker: more docker run options for your images, such as
+                    "--gpus all" or "--network none". By default they run as ordinary
+                    containers: the network, a writable disk, no memory cap.
+      docker_env_parameter  with docker: an SSM parameter (SecureString) of NAME=value
+                    lines, given to your images as environment variables.
+      docker_timeout  with docker: seconds an image may take over a step's files (1800).
       (It also runs steps on a provider's model, Claude or OpenAI, from the api
       queue, always made.)
       models        self-hosted judge models, keyed like workers (the key names the
@@ -180,6 +190,12 @@ variable "judge_worker" {
     instance_type = optional(string, "m7i.large")
     volume_size   = optional(number, 30)
     ami_id        = optional(string, "")
+    docker        = optional(bool, false)
+    docker_images = optional(list(string), [])
+    docker_args   = optional(string, "")
+
+    docker_env_parameter = optional(string, "")
+    docker_timeout       = optional(number, 1800)
     models = optional(map(object({
       model         = string
       image         = optional(string, "")
@@ -193,6 +209,22 @@ variable "judge_worker" {
   validation {
     condition     = var.judge_worker.instances >= 0 && floor(var.judge_worker.instances) == var.judge_worker.instances && (var.judge_worker.instances == 0 || var.judge_worker.image != "")
     error_message = "judge_worker: instances is a whole number, 0 or more, and needs image."
+  }
+  validation {
+    condition     = var.judge_worker.docker || (length(var.judge_worker.docker_images) == 0 && var.judge_worker.docker_args == "" && var.judge_worker.docker_env_parameter == "")
+    error_message = "judge_worker: docker_images, docker_args and docker_env_parameter need docker = true."
+  }
+  validation {
+    condition     = var.judge_worker.docker_env_parameter == "" || startswith(var.judge_worker.docker_env_parameter, "/")
+    error_message = "judge_worker: docker_env_parameter is an SSM parameter's name, starting with /."
+  }
+  validation {
+    condition     = var.judge_worker.docker_timeout > 0 && floor(var.judge_worker.docker_timeout) == var.judge_worker.docker_timeout
+    error_message = "judge_worker: docker_timeout is a whole number of seconds."
+  }
+  validation {
+    condition     = alltrue([for i in var.judge_worker.docker_images : can(regex("^[A-Za-z0-9][A-Za-z0-9._/:@-]*$", i))])
+    error_message = "judge_worker: docker_images are image names, such as 123456789012.dkr.ecr.us-west-2.amazonaws.com/acme-judge:1."
   }
 }
 

@@ -270,6 +270,24 @@ run "bedrock_models" {
   }
 }
 
+run "default_bedrock_models" {
+  command = apply
+  variables {
+    vpc_endpoint_id = "vpce-gateway"
+  }
+  assert {
+    condition = toset(one([for st in data.aws_iam_policy_document.worker.statement : st.resources if st.sid == "LlmJudges"])) == toset([
+      "arn:aws:bedrock:*::foundation-model/anthropic.claude-*",
+      "arn:aws:bedrock:::foundation-model/anthropic.claude-*",
+      "arn:aws:bedrock:*:*:inference-profile/*anthropic.claude-*",
+      "arn:aws:bedrock:*::foundation-model/amazon.nova-*",
+      "arn:aws:bedrock:::foundation-model/amazon.nova-*",
+      "arn:aws:bedrock:*:*:inference-profile/*amazon.nova-*",
+    ])
+    error_message = "by default the workers may call Claude and Amazon Nova, and no other Bedrock model"
+  }
+}
+
 run "no_bedrock_models" {
   command = apply
   variables {
@@ -458,6 +476,73 @@ run "judge_worker_on_ec2_runs_the_api_queue" {
     condition     = contains(one([for st in data.aws_iam_policy_document.worker.statement : st.resources if st.sid == "Queues"]), aws_sqs_queue.api.arn)
     error_message = "workers may take work from the api queue"
   }
+}
+
+run "judge_worker_without_docker_by_default" {
+  command = apply
+  variables {
+    vpc_endpoint_id        = "vpce-gateway"
+    judge_worker           = { image = "ghcr.io/example/judge-worker:customer-prod-latest", instances = 1 }
+    ec2_subnet_ids         = ["subnet-a"]
+    enroll_token_parameter = "/temperwork/enroll-token"
+  }
+  assert {
+    condition     = strcontains(base64decode(aws_launch_template.ec2_workers["judges"].user_data), "export JUDGE_DOCKER=''")
+    error_message = "the judge worker gets its instance's Docker only when asked"
+  }
+  assert {
+    condition     = length(aws_iam_role_policy_attachment.worker_ecr) == 0
+    error_message = "no ECR access without an image there"
+  }
+}
+
+run "judge_worker_with_docker_pulls_your_judge_images" {
+  command = apply
+  variables {
+    vpc_endpoint_id = "vpce-gateway"
+    judge_worker = { image = "ghcr.io/example/judge-worker:customer-prod-latest", instances = 1, docker = true,
+    docker_images = ["123456789012.dkr.ecr.us-west-2.amazonaws.com/acme-judge:1", "ghcr.io/acme/judge:2"] }
+    ec2_subnet_ids         = ["subnet-a"]
+    enroll_token_parameter = "/temperwork/enroll-token"
+  }
+  assert {
+    condition = alltrue([for want in ["export JUDGE_DOCKER='1'", "export JUDGE_DOCKER_IMAGES='123456789012.dkr.ecr.us-west-2.amazonaws.com/acme-judge:1 ghcr.io/acme/judge:2'"] :
+    strcontains(base64decode(aws_launch_template.ec2_workers["judges"].user_data), want)])
+    error_message = "docker and docker_images reach the instance"
+  }
+  assert {
+    condition     = length(aws_iam_role_policy_attachment.worker_ecr) == 1
+    error_message = "a judge image in ECR gives the workers' role pull access"
+  }
+}
+
+run "judge_images_get_your_options_and_variables" {
+  command = apply
+  variables {
+    vpc_endpoint_id = "vpce-gateway"
+    judge_worker = { image = "ghcr.io/example/judge-worker:customer-prod-latest", instances = 1, docker = true,
+    docker_args = "--gpus all", docker_env_parameter = "/acme/judge-env", docker_timeout = 7200 }
+    ec2_subnet_ids         = ["subnet-a"]
+    enroll_token_parameter = "/temperwork/enroll-token"
+  }
+  assert {
+    condition = alltrue([for want in ["export JUDGE_DOCKER_ARGS='--gpus all'", "export JUDGE_DOCKER_ENV_PARAM='/acme/judge-env'", "export JUDGE_DOCKER_TIMEOUT='7200'"] :
+    strcontains(base64decode(aws_launch_template.ec2_workers["judges"].user_data), want)])
+    error_message = "the options, the variables' parameter and the time limit reach the instance"
+  }
+  assert {
+    condition     = endswith(one(one([for st in data.aws_iam_policy_document.worker.statement : st.resources if st.sid == "JudgeImageEnv"])), ":parameter/acme/judge-env")
+    error_message = "the workers' role may read that one parameter"
+  }
+}
+
+run "docker_images_need_docker" {
+  command = plan
+  variables {
+    vpc_endpoint_id = "vpce-gateway"
+    judge_worker    = { docker_images = ["ghcr.io/acme/judge:2"] }
+  }
+  expect_failures = [var.judge_worker]
 }
 
 run "models_let_the_workers_read_only_those_folders" {

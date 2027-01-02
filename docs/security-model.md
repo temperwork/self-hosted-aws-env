@@ -117,6 +117,6 @@ If the environment calls Claude through the **Claude API** instead (temperwork's
 
 Any one of these is enough:
 
-- Delete the environment in temperwork (Settings → Environments). This revokes its workers' certificates.
+- Delete the environment in temperwork (**Environments**, under **Organization** in the menu). This revokes its workers' certificates.
 - Delete or change the trust policy of the `temperwork-cp-<name>` role, or rotate the external id.
 - Run `terraform destroy`.

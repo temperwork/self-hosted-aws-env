@@ -41,7 +41,7 @@ The worker images are public on `ghcr.io/temperwork`: see [Running workers](docs
 - [Terraform](https://developer.hashicorp.com/terraform/install) 1.5 or newer, or OpenTofu 1.6 or newer.
 - If you'll run Claude (LLM judge steps, or pipeline steps on a Claude model) with the environment's **Claude via** set to **Your Bedrock** (the default): the Anthropic Claude models **enabled in Amazon Bedrock** in your account (Bedrock console → Model access), in your region and in the regions of the US or global inference profiles you use. Workers can't enable models themselves. With **Claude API** instead, the environment keeps your own Anthropic key, Bedrock isn't needed for Claude (set `bedrock_models = ["amazon.nova-*"]`, or `[]` if you don't use Amazon Nova either), and the judge worker needs a way out to `api.anthropic.com` (and `api.openai.com` for OpenAI's models).
 - If you'll run Amazon Nova (temperwork's judge templates use Nova 2 Lite): the Nova models you use **available in Amazon Bedrock** in your account, in your region and in the regions of its US inference profile. Nova runs only on your Bedrock, so it needs no key.
-- A temperwork account. Open **Settings → Environments → Add environment** in temperwork. The form shows two values you'll need:
+- A temperwork account. In temperwork, open **Environments** (under **Organization** in the menu) and press **Add environment**. It needs the Max plan or above. The form shows two values you'll need:
   - the **role ARN**: the control plane's own role, which your account will trust
   - a random **external id**
 
